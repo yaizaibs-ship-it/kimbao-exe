@@ -672,7 +672,8 @@ bool justConnected() { bool f = flagConn; flagConn = false; return f; }
 
 
 
-#include <anim_data.h>   // animaciones originales comprimidas, dentro del firmware
+#include <anim_sewing.h>     // animaciones originales comprimidas, dentro del firmware
+#include <anim_computer.h>
 
 #include "miniz.h"   // descompresor zlib de la ROM del ESP32-S3
 

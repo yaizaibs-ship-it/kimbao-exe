@@ -10,7 +10,8 @@
 #include "anim_meta.h"
 #include "store.h"
 #include "link.h"
-#include <anim_data.h>   // animaciones originales comprimidas, dentro del firmware
+#include <anim_sewing.h>     // animaciones originales comprimidas, dentro del firmware
+#include <anim_computer.h>
 
 #include "miniz.h"   // descompresor zlib de la ROM del ESP32-S3
 

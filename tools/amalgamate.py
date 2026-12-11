@@ -16,5 +16,5 @@ os.makedirs(f'{R}/firmware_schematik/src', exist_ok=True)
 open(f'{R}/firmware_schematik/src/main.cpp', 'w', encoding='utf-8').write('\n'.join(out))
 open(f'{R}/firmware_schematik/platformio.ini', 'w').write(open(f'{R}/firmware/platformio.ini').read())
 import shutil; os.makedirs(f'{R}/firmware_schematik/include', exist_ok=True)
-shutil.copy(f'{R}/firmware/include/anim_data.h', f'{R}/firmware_schematik/include/anim_data.h')
+[shutil.copy(f'{R}/firmware/include/anim_{a}.h', f'{R}/firmware_schematik/include/anim_{a}.h') for a in ('sewing', 'computer')]
 print('firmware_schematik/src/main.cpp', os.path.getsize(f'{R}/firmware_schematik/src/main.cpp'), 'bytes')
