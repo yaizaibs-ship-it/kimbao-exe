@@ -146,6 +146,28 @@ public:
   }
 };
 
+// Ajuste de color oficial de LILYGO para esta pantalla (examples/tft de T-Display-S3):
+// voltajes y curvas de gamma del ST7789. Sin él los rosas se ven saturados/rojizos.
+static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d) {
+  static const uint8_t seq[] = {
+    0xB2, 5, 0x0B, 0x0B, 0x00, 0x33, 0x33,
+    0xB7, 1, 0x75,
+    0xBB, 1, 0x28,
+    0xC0, 1, 0x2C,
+    0xC2, 1, 0x01,
+    0xC3, 1, 0x1F,
+    0xC6, 1, 0x13,
+    0xD0, 1, 0xA7,
+    0xD0, 2, 0xA4, 0xA1,
+    0xD6, 1, 0xA1,
+    0xE0, 14, 0xF0, 0x05, 0x0A, 0x06, 0x06, 0x03, 0x2B, 0x32, 0x43, 0x36, 0x11, 0x10, 0x2B, 0x32,
+    0xE1, 14, 0xF0, 0x08, 0x0C, 0x0B, 0x09, 0x24, 0x2B, 0x22, 0x43, 0x38, 0x15, 0x16, 0x2F, 0x37,
+  };
+  d.startWrite();
+  for (size_t i = 0; i < sizeof(seq);) { uint8_t cmd = seq[i++], n = seq[i++]; d.writeCommand(cmd); while (n--) d.writeData(seq[i++]); }
+  d.endWrite();
+}
+
 // ================= textfx.h =================
 // Motor de texto en bucle — espejo de webapp/js/core/textfx.js
 
@@ -925,7 +947,7 @@ void setup() {
   fb = (uint16_t*)ps_malloc(PIX * 2); shown = (uint16_t*)ps_malloc(PIX * 2);
   if (!fb || !shown) {   // sin PSRAM no hay búferes: avisar en pantalla en vez de colgarse
     Serial.println("[kimbao] ERROR: no hay PSRAM. Compila con board lilygo-t-display-s3 y memory_type qio_opi");
-    lcd.init(); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
+    lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
     lcd.setTextColor(0xFFFF); lcd.setTextSize(2); lcd.setCursor(10, 60); lcd.print("KIMBAO.exe: falta PSRAM");
     lcd.setTextSize(1); lcd.setCursor(10, 95); lcd.print("Activa PSRAM OPI (qio_opi) al compilar");
     while (true) delay(1000);
@@ -934,7 +956,7 @@ void setup() {
   Store::begin();
   Store::deleteResource("anim_sewing.z"); Store::deleteResource("anim_computer.z");   // ya van en el firmware: libera memoria
   Serial.printf("[kimbao] LittleFS %u/%u bytes · modo guardado %s\n", (unsigned)Store::fsUsed(), (unsigned)Store::fsTotal(), KMODE_NAMES[Store::cfg().mode % MODE_COUNT]);
-  lcd.init(); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
+  lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);
   notice("\xC2\xA1Hola!", "Cargando...");   // primera imagen inmediata (nunca pantalla negra)
   randomSeed(esp_random());

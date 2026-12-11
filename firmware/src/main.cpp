@@ -263,7 +263,7 @@ void setup() {
   fb = (uint16_t*)ps_malloc(PIX * 2); shown = (uint16_t*)ps_malloc(PIX * 2);
   if (!fb || !shown) {   // sin PSRAM no hay búferes: avisar en pantalla en vez de colgarse
     Serial.println("[kimbao] ERROR: no hay PSRAM. Compila con board lilygo-t-display-s3 y memory_type qio_opi");
-    lcd.init(); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
+    lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
     lcd.setTextColor(0xFFFF); lcd.setTextSize(2); lcd.setCursor(10, 60); lcd.print("KIMBAO.exe: falta PSRAM");
     lcd.setTextSize(1); lcd.setCursor(10, 95); lcd.print("Activa PSRAM OPI (qio_opi) al compilar");
     while (true) delay(1000);
@@ -272,7 +272,7 @@ void setup() {
   Store::begin();
   Store::deleteResource("anim_sewing.z"); Store::deleteResource("anim_computer.z");   // ya van en el firmware: libera memoria
   Serial.printf("[kimbao] LittleFS %u/%u bytes · modo guardado %s\n", (unsigned)Store::fsUsed(), (unsigned)Store::fsTotal(), KMODE_NAMES[Store::cfg().mode % MODE_COUNT]);
-  lcd.init(); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
+  lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);
   notice("\xC2\xA1Hola!", "Cargando...");   // primera imagen inmediata (nunca pantalla negra)
   randomSeed(esp_random());

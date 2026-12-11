@@ -8,7 +8,7 @@ async def main():
             pg = await b.new_page(viewport=vp, device_scale_factor=2 if name=='iphone' else 1)
             pg.on('console', lambda m: errs.append(f'{name} console {m.type}: {m.text}') if m.type in ('error','warning') else None)
             pg.on('pageerror', lambda e: errs.append(f'{name} pageerror: {e}'))
-            await pg.goto('http://localhost:8765/index.html'); await pg.wait_for_timeout(2500)
+            await pg.goto('http://localhost:8765/completa.html'); await pg.wait_for_timeout(2500)
             await pg.screenshot(path=f'/tmp/ui_{name}_armario.png', full_page=False)
             # demo + acciones
             await pg.evaluate("localStorage.setItem('kimbao.demo','true')"); await pg.reload(); await pg.wait_for_timeout(2000)

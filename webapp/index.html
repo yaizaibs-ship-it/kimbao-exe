@@ -10,41 +10,76 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <title>KIMBAO.exe</title>
-<link rel="stylesheet" href="css/xp.css">
+<link rel="stylesheet" href="css/lite.css">
 </head>
 <body>
-  <!-- Dock permanente: estado Bluetooth real + lo que muestra la LilyGO -->
-  <header id="dock" aria-label="Estado de mi LilyGO">
-    <div class="lilygo">
-      <div class="board">
-        <canvas id="mirror" width="320" height="170" aria-label="Previsualización de la pantalla de la LilyGO"></canvas>
-      </div>
+<main class="win">
+  <header class="titlebar"><span>♥ KIMBAO.exe</span><span class="tb"><i>_</i><i>□</i><i class="x">×</i></span></header>
+
+  <section class="bar">
+    <button id="connect" class="btn primary">Conectar</button>
+    <span id="status" class="pill off"><b class="led"></b><span id="status-text">Sin conectar</span></span>
+  </section>
+  <div id="progress" class="progress" hidden><i></i></div>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="armario" class="on">Armario</button>
+    <button data-tab="costura">Costura</button>
+    <button data-tab="ordenador">Ordenador</button>
+    <button data-tab="texto">Texto</button>
+    <button data-tab="foto">Foto</button>
+  </nav>
+
+  <section id="armario" class="panel">
+    <div class="doll"><canvas id="doll" width="96" height="144"></canvas></div>
+    <div id="pickers"></div>
+    <div class="row">
+      <button id="random" class="btn">Aleatorio</button>
+      <button id="apply" class="btn primary">Mostrar en la LilyGO</button>
     </div>
-    <div class="dock-info">
-      <div class="dock-title">♥ KIMBAO.exe</div>
-      <div id="bt-pill" class="pill off"><span class="led"></span><span id="bt-text">Sin conectar</span></div>
-      <div id="mirror-label" class="mini">Placa: —</div>
-      <div class="dock-actions">
-        <button id="dock-connect" class="xp-btn small">Conectar</button>
-        <button id="dock-bt" class="xp-btn small">Bluetooth</button>
-      </div>
+  </section>
+
+  <section id="costura" class="panel" hidden>
+    <img class="gif" src="anim/sewing/preview.gif" alt="La muñeca cosiendo">
+    <button class="btn primary mode" data-mode="SEWING">Mostrar costura</button>
+  </section>
+
+  <section id="ordenador" class="panel" hidden>
+    <img class="gif" src="anim/computer/preview.gif" alt="La muñeca en el ordenador">
+    <button class="btn primary mode" data-mode="COMPUTER">Mostrar ordenador</button>
+  </section>
+
+  <section id="texto" class="panel" hidden>
+    <canvas id="tprev" width="320" height="170" class="screen"></canvas>
+    <textarea id="ttext" maxlength="200">¡Hola! ♥</textarea>
+    <div class="row icons"></div>
+    <label class="row"><span>Texto</span><input type="color" id="tfg" value="#ffffff"><span>Fondo</span><input type="color" id="tbg" value="#e8409c"></label>
+    <label class="row"><span>Animación</span><select id="tfx">
+      <option value="scroll">Desplazamiento</option><option value="static">Estático</option>
+      <option value="typewriter">Máquina de escribir</option><option value="blink">Parpadeo suave</option></select></label>
+    <label class="row"><span>Tamaño</span><input type="range" id="tsize" min="1" max="5" value="3"></label>
+    <button id="tsend" class="btn primary">Mostrar texto</button>
+  </section>
+
+  <section id="foto" class="panel" hidden>
+    <canvas id="fprev" width="320" height="170" class="screen"></canvas>
+    <label class="btn file">Elegir foto<input type="file" id="ffile" accept="image/*" hidden></label>
+    <label class="row"><span>Estilo pixel</span><select id="fpix"><option value="1">Normal</option><option value="2" selected>Pixel ×2</option><option value="3">Pixel ×3</option><option value="4">Pixel ×4</option></select></label>
+    <p class="hint" id="finfo">La foto sustituye a la imagen del armario en la LilyGO.</p>
+    <button id="fsend" class="btn primary" disabled>Subir y mostrar foto</button>
+  </section>
+
+  <section class="panel extra">
+    <label class="row"><span>Brillo</span><input type="range" id="bright" min="10" max="255" value="200"></label>
+    <div class="row">
+      <button class="btn mode" data-mode="AUTO">Alternar solo</button>
+      <button class="btn mode" data-mode="WARDROBE">Ver armario</button>
     </div>
-  </header>
-
-  <main id="desktop" aria-label="Escritorio">
-    <nav id="icons" aria-label="Programas"></nav>
-    <div id="windows"></div>
-  </main>
-
-  <footer id="taskbar">
-    <button id="start" class="start-btn">♥ inicio</button>
-    <div id="tasks"></div>
-    <div id="tray"><span id="tray-bt">✕ BT</span><span id="clock"></span></div>
-  </footer>
-
-  <div id="toast" role="status" aria-live="polite"></div>
-  <div id="modal-root"></div>
-
-  <script type="module" src="js/app.js"></script>
+    <details><summary>Registro</summary><div id="log"></div><button id="copylog" class="btn small">Copiar registro</button></details>
+    <p class="hint"><a href="completa.html">Versión completa (escritorio XP)</a> · web <span id="ver"></span></p>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/lite.js"></script>
 </body>
 </html>
