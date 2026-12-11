@@ -42,10 +42,12 @@ static void dropRx() { if (rx.buf) free(rx.buf); rx = {}; }
 class ServerCB : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* s, NimBLEConnInfo& ci) override {
     connHandle = ci.getConnHandle(); curMtu = ci.getMTU(); isConn = true; flagConn = true;
+    Serial.printf("[kimbao] BLE conectado, MTU %u\n", curMtu);
     s->updateConnParams(ci.getConnHandle(), 12, 24, 0, 400); // 15–30 ms: transferencias más rápidas
   }
   void onDisconnect(NimBLEServer* s, NimBLEConnInfo& ci, int reason) override {
     isConn = false; flagDisc = true; curMtu = 23; dropRx(); NimBLEDevice::startAdvertising();
+    Serial.printf("[kimbao] BLE desconectado (motivo %d)\n", reason);
   }
   void onMTUChange(uint16_t m, NimBLEConnInfo& ci) override { curMtu = m; }
 };

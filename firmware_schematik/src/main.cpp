@@ -575,10 +575,12 @@ static void dropRx() { if (rx.buf) free(rx.buf); rx = {}; }
 class ServerCB : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* s, NimBLEConnInfo& ci) override {
     connHandle = ci.getConnHandle(); curMtu = ci.getMTU(); isConn = true; flagConn = true;
+    Serial.printf("[kimbao] BLE conectado, MTU %u\n", curMtu);
     s->updateConnParams(ci.getConnHandle(), 12, 24, 0, 400); // 15–30 ms: transferencias más rápidas
   }
   void onDisconnect(NimBLEServer* s, NimBLEConnInfo& ci, int reason) override {
     isConn = false; flagDisc = true; curMtu = 23; dropRx(); NimBLEDevice::startAdvertising();
+    Serial.printf("[kimbao] BLE desconectado (motivo %d)\n", reason);
   }
   void onMTUChange(uint16_t m, NimBLEConnInfo& ci) override { curMtu = m; }
 };
@@ -833,6 +835,7 @@ static String statusJson() {
 
 // ---------- comandos ----------
 static void handle(InMessage& m) {
+  Serial.printf("[kimbao] mensaje %u tipo %u %s (%u bytes) · heap %u · PSRAM %u\n", m.id, m.kind, m.name, (unsigned)m.len, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getFreePsram());
   uint32_t now = millis(); uint8_t st = ST_OK; String reply;
   auto& c = Store::cfg();
   if (m.kind == KIND_RESOURCE) {
@@ -845,6 +848,7 @@ static void handle(InMessage& m) {
         an->unload(); uint16_t* tmp = (uint16_t*)ps_malloc(an->bytes());
         size_t n = tmp ? inflateTo(tmp, an->bytes(), m.data, m.len) : 0;
         if (tmp) free(tmp);
+        Serial.printf("[kimbao] %s descomprime a %u (esperado %u)\n", m.name, (unsigned)n, (unsigned)an->bytes());
         if (n != an->bytes()) { Link::finish(m, ST_BAD_ARGS, "{\"error\":\"animacion no valida\"}"); free(m.data); return; }
       }
       if (isKimg && (!kimg_header(m.data, m.len, info) || info.w != KB_SCREEN_W || info.h != KB_SCREEN_H || !kimg_decode(m.data, m.len, fb, PIX))) {
@@ -926,17 +930,28 @@ void setup() {
   pinMode(PIN_POWER_ON, OUTPUT); digitalWrite(PIN_POWER_ON, HIGH);   // alimentación de la pantalla con batería
   pinMode(PIN_BUTTON_1, INPUT_PULLUP); pinMode(PIN_BUTTON_2, INPUT_PULLUP);
   Serial.begin(115200);
+  Serial.printf("[kimbao] arranque fw %s · PSRAM %u bytes libres\n", FW_VERSION, (unsigned)ESP.getFreePsram());
   fb = (uint16_t*)ps_malloc(PIX * 2); shown = (uint16_t*)ps_malloc(PIX * 2);
+  if (!fb || !shown) {   // sin PSRAM no hay búferes: avisar en pantalla en vez de colgarse
+    Serial.println("[kimbao] ERROR: no hay PSRAM. Compila con board lilygo-t-display-s3 y memory_type qio_opi");
+    lcd.init(); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
+    lcd.setTextColor(0xFFFF); lcd.setTextSize(2); lcd.setCursor(10, 60); lcd.print("KIMBAO.exe: falta PSRAM");
+    lcd.setTextSize(1); lcd.setCursor(10, 95); lcd.print("Activa PSRAM OPI (qio_opi) al compilar");
+    while (true) delay(1000);
+  }
   canvas = {fb, KB_SCREEN_W, KB_SCREEN_H};
   Store::begin();
+  Serial.printf("[kimbao] LittleFS %u/%u bytes · modo guardado %s\n", (unsigned)Store::fsUsed(), (unsigned)Store::fsTotal(), KMODE_NAMES[Store::cfg().mode % MODE_COUNT]);
   lcd.init(); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);
-  // primera imagen inmediata (nunca pantalla negra entre arranque y modo)
-  notice("\xC2\xA1Hola!", "Cargando...");
+  notice("\xC2\xA1Hola!", "Cargando...");   // primera imagen inmediata (nunca pantalla negra)
   randomSeed(esp_random());
   reloadText();
-  applyMode(millis());                     // último modo guardado
-  Link::begin();
+  Serial.println("[kimbao] textos cargados");
+  Link::begin();                       // Bluetooth antes que nada pesado: la placa siempre se puede encontrar
+  Serial.println("[kimbao] Bluetooth anunciando KIMBAO.exe");
+  applyMode(millis());                 // último modo guardado
+  Serial.printf("[kimbao] mostrando %s\n", active < MODE_COUNT ? KMODE_NAMES[active] : "?");
 }
 
 void loop() {
