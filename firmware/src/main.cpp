@@ -13,6 +13,22 @@
 
 #include "miniz.h"   // descompresor zlib de la ROM del ESP32-S3
 
+SET_LOOP_TASK_STACK_SIZE(24 * 1024);   // margen para JSON, textos y BLE
+
+// Descomprime zlib con el estado en el heap: tinfl_decompressor ocupa ~11 KB y en la pila del
+// bucle (8 KB por defecto) reiniciaba la placa al instalar las animaciones.
+static size_t inflateTo(void* out, size_t outLen, const uint8_t* in, size_t inLen) {
+  tinfl_decompressor* d = (tinfl_decompressor*)malloc(sizeof(tinfl_decompressor));
+  if (!d) d = (tinfl_decompressor*)ps_malloc(sizeof(tinfl_decompressor));
+  if (!d) return (size_t)-1;
+  tinfl_init(d);
+  size_t inSz = inLen, outSz = outLen;
+  tinfl_status st = tinfl_decompress(d, in, &inSz, (mz_uint8*)out, (mz_uint8*)out, &outSz,
+                                     TINFL_FLAG_PARSE_ZLIB_HEADER | TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
+  free(d);
+  return st == TINFL_STATUS_DONE ? outSz : (size_t)-1;
+}
+
 static LGFX_TDisplayS3 lcd;
 static const size_t PIX = KB_SCREEN_W * KB_SCREEN_H;
 static uint16_t *fb, *shown;            // fotograma de trabajo y lo que hay en pantalla (PSRAM)
@@ -20,7 +36,8 @@ static Canvas565 canvas;
 static TextPlayer text;
 
 // ---------- presentación sin parpadeos: solo se envían las filas que cambian ----------
-static void present(bool force = false) {
+static void present(bool force = false);
+static void present(bool force) {
   int y0 = -1, y1 = -1;
   for (int y = 0; y < KB_SCREEN_H; y++) {
     if (force || memcmp(fb + y * KB_SCREEN_W, shown + y * KB_SCREEN_W, KB_SCREEN_W * 2)) { if (y0 < 0) y0 = y; y1 = y; }
@@ -42,7 +59,7 @@ struct Anim {
     if (frames) return true;
     std::vector<uint8_t> z; if (!Store::readResource(file, z)) return false;
     frames = (uint16_t*)ps_malloc(bytes()); if (!frames) return false;
-    size_t n = tinfl_decompress_mem_to_mem(frames, bytes(), z.data(), z.size(), TINFL_FLAG_PARSE_ZLIB_HEADER);
+    size_t n = inflateTo(frames, bytes(), z.data(), z.size());
     if (n != bytes()) { unload(); return false; }
     return true;
   }
@@ -51,7 +68,9 @@ struct Anim {
 static Anim animComputer{&ANIM_COMPUTER_META, "anim_computer.z"}, animSewing{&ANIM_SEWING_META, "anim_sewing.z"};
 
 // Pantalla propia (sin recursos): ventana XP rosa con un mensaje, con las fuentes pixel compartidas
+static const char* noticeL1 = nullptr; static const char* noticeL2 = nullptr;
 static void notice(const char* l1, const char* l2) {
+  noticeL1 = l1; noticeL2 = l2;
   const uint16_t pink = rgb565FromHex("#f9cce9"), title = rgb565FromHex("#d82b91"), hi = rgb565FromHex("#f06cb8"),
                  border = rgb565FromHex("#e34a9f"), panel = rgb565FromHex("#fff0f8"), ink = rgb565FromHex("#81205d");
   canvas.fill(pink);
@@ -60,7 +79,8 @@ static void notice(const char* l1, const char* l2) {
   canvas.rect(20, 40, 280, 100, border); canvas.rect(21, 41, 278, 98, panel);
   drawString(canvas, l1, 0, (KB_SCREEN_W - stringWidth(l1, 0, 2)) / 2, 62, 2, ink);
   drawString(canvas, l2, 0, (KB_SCREEN_W - stringWidth(l2, 0, 1)) / 2, 100, 1, ink);
-  drawString(canvas, "\xE2\x99\xA5 \xE2\x9C\xA6 \xE2\x98\x85 \xE2\x9C\xA6 \xE2\x99\xA5", 0, 124, 120, 1, border);
+  const char* bt = Link::connected() ? "Bluetooth: conectada a la app \xE2\x99\xA5" : "Bluetooth: esperando a la app (KIMBAO.exe)";
+  drawString(canvas, bt, 0, (KB_SCREEN_W - stringWidth(bt, 0, 1)) / 2, 122, 1, border);
   present();
 }
 
@@ -68,6 +88,7 @@ static uint32_t randBlink() { auto& c = Store::cfg(); return 1000UL * c.blinkMin
 static uint32_t scaled(uint32_t ms) { return max<uint32_t>(20, ms * 100 / Store::cfg().animSpeed); }
 
 static void animStart(Anim& a, uint32_t now) {
+  noticeL1 = nullptr;
   a.pos = 0; a.inBlink = a.afterBlink = false; a.frameAt = now; a.frameDur = scaled(a.meta->dur[0]); a.nextBlink = now + randBlink();
   memcpy(fb, a.frame(a.meta->seq[0]), PIX * 2); present();
 }
@@ -90,6 +111,7 @@ static void showWardrobe() {
   std::vector<uint8_t> img;
   bool ok = Store::readResource("wardrobe.kimg", img) && kimg_decode(img.data(), img.size(), fb, PIX);
   wardrobeDirty = false;
+  if (ok) noticeL1 = nullptr;
   if (!ok) { notice("Mi armario", "Conecta la app y pulsa Aplicar look"); return; }
   present();
 }
@@ -108,7 +130,7 @@ static void enter(uint8_t m, uint32_t now) {
   active = m;
   switch (m) {
     case MODE_WARDROBE: showWardrobe(); break;
-    case MODE_TEXT: text.restart(); break;
+    case MODE_TEXT: noticeL1 = nullptr; text.restart(); break;
     case MODE_SEWING: if (animSewing.load()) animStart(animSewing, now); else notice("Costura", "Instala las animaciones desde la app"); break;
     case MODE_COMPUTER: if (animComputer.load()) animStart(animComputer, now); else notice("Ordenador", "Instala las animaciones desde la app"); break;
   }
@@ -162,7 +184,7 @@ static void handle(InMessage& m) {
       Anim* an = !strcmp(m.name, "anim_sewing.z") ? &animSewing : !strcmp(m.name, "anim_computer.z") ? &animComputer : nullptr;
       if (an) {   // comprueba que el zlib descomprime exactamente al tamaño esperado antes de guardarlo
         an->unload(); uint16_t* tmp = (uint16_t*)ps_malloc(an->bytes());
-        size_t n = tmp ? tinfl_decompress_mem_to_mem(tmp, an->bytes(), m.data, m.len, TINFL_FLAG_PARSE_ZLIB_HEADER) : 0;
+        size_t n = tmp ? inflateTo(tmp, an->bytes(), m.data, m.len) : 0;
         if (tmp) free(tmp);
         if (n != an->bytes()) { Link::finish(m, ST_BAD_ARGS, "{\"error\":\"animacion no valida\"}"); free(m.data); return; }
       }
@@ -261,11 +283,13 @@ void setup() {
 void loop() {
   uint32_t now = millis();
   InMessage m; if (Link::poll(m)) handle(m);
-  if (Link::justDisconnected()) {
+  bool disc = Link::justDisconnected();
+  if (disc && noticeL1) notice(noticeL1, noticeL2);
+  if (disc) {
     auto& c = Store::cfg();
     if (c.idleMode != IDLE_KEEP && c.idleMode != c.mode) { c.mode = c.idleMode; Store::markDirty(); applyMode(now); }
   }
-  Link::justConnected();
+  if (Link::justConnected() && noticeL1) notice(noticeL1, noticeL2);
   buttons(now);
   modeTick(now);
   Store::tick();
