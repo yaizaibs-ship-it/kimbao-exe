@@ -1,5 +1,5 @@
 // Bluetooth — buscar, conectar, desconectar, reconectar, estado real, registro y modo demo
-import { app, store, toast, log, onDevice, connectFlow, syncFromStatus, setStatusbar } from '../app.js';
+import { app, store, toast, log, onDevice, connectFlow, syncFromStatus, setStatusbar, WEBAPP_VERSION } from '../app.js';
 import { detectBluetooth } from '../ble.js';
 import { PROTO } from '../protocol_gen.js';
 
@@ -18,9 +18,11 @@ export class BluetoothApp {
           <button class="xp-btn" data-a="install">Reinstalar animaciones</button>
         </div>
         <label class="row"><input type="checkbox" class="rec"> <span>Reconexión automática</span></label>
+        <label class="row"><input type="checkbox" class="fast"> <span>Transferencia rápida (experimental; si falla, desactívala)</span></label>
       </fieldset>
       <fieldset><legend>Compatibilidad de este navegador</legend><dl class="kv compat"></dl></fieldset>
-      <fieldset><legend>Registro (confirmaciones reales de la placa)</legend><div class="log sunken" aria-live="polite"></div></fieldset>
+      <fieldset><legend>Registro (confirmaciones reales de la placa)</legend><div class="log sunken" aria-live="polite"></div>
+        <div class="row-btns"><button class="xp-btn small" data-a="copylog">Copiar registro</button></div></fieldset>
       <fieldset><legend>Modo demo</legend>
         <p class="hint">Para probar la interfaz sin la placa. Nada se envía y no se inventan confirmaciones: solo cambia la vista previa.</p>
         <label class="row"><input type="checkbox" class="demo"> <span>Activar modo demo</span></label>
@@ -28,6 +30,8 @@ export class BluetoothApp {
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => this.action(b.dataset.a));
     el.querySelector('.rec').checked = app.link.autoReconnect;
     el.querySelector('.rec').onchange = e => { app.link.autoReconnect = e.target.checked; store.set('autoReconnect', e.target.checked); };
+    el.querySelector('.fast').checked = app.link.fastWrites;
+    el.querySelector('.fast').onchange = e => { app.link.fastWrites = e.target.checked; store.set('fastWrites', e.target.checked); toast('Se aplica al volver a conectar'); };
     el.querySelector('.demo').checked = app.demo;
     el.querySelector('.demo').onchange = e => { app.demo = e.target.checked; store.set('demo', app.demo); app.link.dispatchEvent(new CustomEvent('state', { detail: { state: app.link.state } })); toast(app.demo ? 'Modo demo activado' : 'Modo demo desactivado'); };
     this.onLog = () => this.renderLog(); this.onState = () => this.renderStatus();
@@ -47,7 +51,7 @@ export class BluetoothApp {
   async renderCompat() {
     const b = app.bt || await detectBluetooth();
     const rows = [['HTTPS', b.secure ? 'Sí ✓' : 'No ✗ (necesario)'], ['Web Bluetooth', b.source || 'No disponible'], ['iPhone/iPad', b.ios ? 'Sí' : 'No'],
-      ['Escritura rápida', app.link.state === 'connected' ? (app.link.useNR ? 'Sí (sin respuesta + ventana 4 KB)' : 'No (con respuesta)') : 'Se comprueba al conectar']];
+      ['Escritura', app.link.state === 'connected' ? (app.link.useNR ? 'Rápida (sin respuesta)' : 'Con confirmación (segura)') + (app.link.canNR ? '' : ' · el navegador no admite la rápida') : 'Se comprueba al conectar'], ['Versión web', WEBAPP_VERSION]];
     if (b.ios && !b.source) rows.push(['Qué hacer', 'Instala «beacio» (App Store), actívala en Safari: aA → Gestionar extensiones → Permitir en todos los sitios']);
     if (b.bridgeError) rows.push(['Puente beacio', 'No cargó: ' + b.bridgeError]);
     this.el.querySelector('.compat').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
@@ -62,6 +66,10 @@ export class BluetoothApp {
     if (a === 'disconnect') { if (app.link.state === 'connected') app.link.disconnect(); else toast('No hay ninguna placa conectada'); }
     if (a === 'reconnect') { try { await app.link.reconnect(); } catch (e) { toast(e.message); log(e.message, 'err'); } }
     if (a === 'status') { const r = await onDevice('Recuperar configuración', () => app.link.command({ cmd: 'GET_STATUS' })); if (r.ok) toast('Configuración recuperada'); }
+    if (a === 'copylog') {
+      const t = `KIMBAO.exe web ${WEBAPP_VERSION} · ${navigator.userAgent}\n` + app.logLines.map(l => `[${l.t.toLocaleTimeString('es-ES')}] ${l.text}`).join('\n');
+      try { await navigator.clipboard.writeText(t); toast('Registro copiado: pégalo en el chat'); } catch { toast('No se pudo copiar; haz una captura'); }
+    }
     if (a === 'ping') { await onDevice('PING', () => app.link.command({ cmd: 'PING' })); }
     if (a === 'install') {
       if (app.link.state !== 'connected') { toast('Conecta tu LilyGO primero'); return; }

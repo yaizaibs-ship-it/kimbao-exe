@@ -36,6 +36,7 @@ export class KimbaoLink extends EventTarget {
     this.seq = 0; this.pending = new Map(); this.events = []; this.chain = Promise.resolve();
     this.msgChain = Promise.resolve(); this.autoReconnect = true; this.userDisconnect = false; this.maxChunk = 13;
     this.useNR = false; this.status = null;
+    this.fastWrites = false;   // escritura sin respuesta: opcional (en iPhone/beacio puede perder paquetes)
   }
   _set(state, detail) { this.state = state; this.dispatchEvent(new CustomEvent('state', { detail: { state, ...detail } })); }
   _log(text, kind = 'info') { this.dispatchEvent(new CustomEvent('log', { detail: { text, kind, t: new Date() } })); }
@@ -67,7 +68,8 @@ export class KimbaoLink extends EventTarget {
     const svc = await server.getPrimaryService(PROTO.service_uuid);
     this.rx = await svc.getCharacteristic(PROTO.rx_uuid);
     this.tx = await svc.getCharacteristic(PROTO.tx_uuid);
-    this.useNR = !!(this.rx.properties?.writeWithoutResponse && this.rx.writeValueWithoutResponse);
+    this.canNR = !!(this.rx.properties?.writeWithoutResponse && this.rx.writeValueWithoutResponse);
+    this.useNR = this.fastWrites && this.canNR;
     this._onNotify = e => this._notify(new Uint8Array(e.target.value.buffer, e.target.value.byteOffset, e.target.value.byteLength));
     this.tx.addEventListener('characteristicvaluechanged', this._onNotify);
     await this.tx.startNotifications();
@@ -76,7 +78,7 @@ export class KimbaoLink extends EventTarget {
     if (hello.status !== ST.OK) throw new Error('La placa no respondió al saludo');
     this.status = hello.json; this.maxChunk = Math.max(13, (hello.json?.mtu || 23) - 10);
     this._set('connected', { name: this.device.name, status: this.status });
-    this._log(`Conectada a ${this.device.name} · fw ${this.status?.fw} · MTU ${this.status?.mtu} · escritura ${this.useNR ? 'rápida (sin respuesta) + ventana' : 'con respuesta'}`, 'ok');
+    this._log(`Conectada a ${this.device.name} · fw ${this.status?.fw} · MTU ${this.status?.mtu} · escritura ${this.useNR ? 'rápida (sin respuesta) + ventana' : 'con confirmación (segura)'}`, 'ok');
   }
   disconnect() {
     this.userDisconnect = true;
@@ -199,7 +201,9 @@ export class KimbaoLink extends EventTarget {
   }
   async upload(name, bytes, onProgress) {
     const t0 = performance.now();
-    const r = await this._message(PROTO.kinds.RESOURCE, name, bytes, onProgress);
+    const emit = p => { onProgress?.(p); this.dispatchEvent(new CustomEvent('transfer', { detail: { name, p } })); };
+    this._log(`Enviando ${name} (${(bytes.length / 1024).toFixed(1)} KB)…`);
+    const r = await this._message(PROTO.kinds.RESOURCE, name, bytes, emit).finally(() => this.dispatchEvent(new CustomEvent('transfer', { detail: { name, p: null } })));
     const ok = r.status === ST.OK; const s = (performance.now() - t0) / 1000;
     this._log(`Recurso ${name} (${(bytes.length / 1024).toFixed(1)} KB) → ${ok ? 'OK' : STATUS_TEXT[r.status]} · ${s.toFixed(1)} s · ${(bytes.length / 1024 / s).toFixed(1)} KB/s`, ok ? 'ok' : 'err');
     return r;

@@ -30,6 +30,8 @@ export const app = {
   anims: {}, logLines: [], bt: null,
 };
 app.link.autoReconnect = store.get('autoReconnect', true);
+app.link.fastWrites = store.get('fastWrites', false);
+export const WEBAPP_VERSION = '1.2';
 
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
@@ -120,6 +122,11 @@ app.link.addEventListener('state', async e => {
     if (res && Object.values(res).some(v => !v)) { const { installResources } = await import('./resources.js'); await installResources(); }
     document.dispatchEvent(new CustomEvent('kimbao-connected'));
   }
+});
+app.link.addEventListener('transfer', e => {
+  const { name, p } = e.detail; const txt = document.getElementById('bt-text'); const pill = document.getElementById('bt-pill');
+  if (p === null) { renderBT(); return; }
+  pill.className = 'pill busy'; txt.textContent = `Enviando ${name.replace(/\.(kimg|z)$/, '')} ${Math.round(p * 100)}%`;
 });
 app.link.addEventListener('device-event', e => { syncFromStatus(e.detail); renderBT(); log('La placa cambió de estado (botón físico)', 'info'); });
 
