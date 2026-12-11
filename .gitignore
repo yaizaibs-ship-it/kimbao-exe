@@ -1,4 +1,4 @@
-firmware/.pio/
+**/.pio/
 tools/cache/
 __pycache__/
 .DS_Store
