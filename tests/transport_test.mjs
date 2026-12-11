@@ -15,6 +15,7 @@ function makeDevice({ mtu = 185, dropEvery = 0, corruptFirst = false }) {
   const write = async (bytes) => {
     const p = new Uint8Array(bytes); nWrites++;
     if (p.length > mtu - 3) throw new Error('escritura mayor que MTU');
+    if (p.length > 512) throw new Error("Value can't exceed 512 bytes.");
     const op = p[0], id = p[1] | (p[2] << 8), dv = new DataView(p.buffer);
     if (op === OP.DATA && dropEvery && nWrites % dropEvery === 0) { stats.drops++; return; }   // paquete perdido
     if (op === OP.BEGIN) { rx = { id, kind: p[3], total: dv.getUint32(4, true), crc: dv.getUint32(8, true), buf: new Uint8Array(dv.getUint32(4, true)), got: 0, last: 0 }; send(OP.READY, id, [(mtu - 10) & 255, (mtu - 10) >> 8]); }
@@ -44,4 +45,5 @@ await run('Recurso 110 KB con 1 de cada 37 paquetes perdidos', { mtu: 185, dropE
 await run('CRC corrupto en el primer intento', { mtu: 185, corruptFirst: true }, async (L, d) => { const r = await L.command({ cmd: 'PING' }); return r.status === 0 ? 'OK (reintento automático)' : 'FALLO'; });
 await run('Playlist de texto 6 KB MTU 247', { mtu: 247 }, async L => { const items = Array.from({ length: 30 }, (_, i) => ({ text: 'Frase número ' + i + ' ♥ con tildes áéíóú ñ', fg: '#ffffff', bg: '#e8409c', font: 'clasica', size: 3, effect: 'scroll', speed: 5, dur: 4000 })); const r = await L.command({ cmd: 'SET_TEXT', playlist: { loop: true, items } }); return r.status === 0 && r.json.echo.playlist.items[29].text.includes('ñ') ? 'OK (UTF-8 intacto)' : 'FALLO'; });
 await run('Modo seguro (con confirmación) 110 KB', { mtu: 185 }, async (L, d) => { L.useNR = false; const r = await L.upload('anim_sewing.z', big); return r.status === 0 && crc32(d.stats.last.buf) === crc32(big) ? 'OK (bytes idénticos)' : 'FALLO'; });
+await run('iPhone MTU 517 (límite de 512 B por escritura)', { mtu: 517 }, async (L, d) => { L.useNR = false; const r = await L.upload('anim_sewing.z', big); return r.status === 0 && crc32(d.stats.last.buf) === crc32(big) ? 'OK (paquetes ≤ 512 B, bytes idénticos)' : 'FALLO'; });
 process.exit(0);

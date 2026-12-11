@@ -31,7 +31,7 @@ export const app = {
 };
 app.link.autoReconnect = store.get('autoReconnect', true);
 app.link.fastWrites = store.get('fastWrites', false);
-export const WEBAPP_VERSION = '1.2';
+export const WEBAPP_VERSION = '1.3';
 
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');

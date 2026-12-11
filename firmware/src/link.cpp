@@ -29,7 +29,7 @@ static void sendRaw(const uint8_t* d, size_t n) {
 static void sendResult(uint16_t id, uint8_t st) { uint8_t b[4] = {OP_RESULT}; put16(b + 1, id); b[3] = st; sendRaw(b, 4); }
 static void sendProgress(uint16_t id, uint32_t got, uint8_t flag) { uint8_t b[8] = {OP_PROGRESS}; put16(b + 1, id); put32(b + 3, got); b[7] = flag; sendRaw(b, 8); }
 static void sendParts(uint8_t op, uint16_t id, const String& s) {
-  size_t room = max(20, (int)curMtu - 3) - 5, n = s.length(), off = 0; uint8_t seq = 0;
+  size_t room = min(512, max(20, (int)curMtu - 3)) - 5, n = s.length(), off = 0; uint8_t seq = 0;
   uint8_t* b = (uint8_t*)malloc(room + 5); if (!b) return;
   do {
     size_t k = min(room, n - off); b[0] = op; put16(b + 1, id); b[3] = seq++; b[4] = (off + k >= n);
@@ -68,7 +68,7 @@ class RxCB : public NimBLECharacteristicCallbacks {
         if (!buf) { sendResult(id, ST_NO_MEMORY); return; }
         rx.active = true; rx.id = id; rx.kind = kind; rx.total = total; rx.crc = crc; rx.buf = buf;
         nl = min<uint8_t>(nl, 31); if (13 + nl <= n) { memcpy(rx.name, p + 13, nl); rx.name[nl] = 0; }
-        uint8_t r[5] = {OP_READY}; put16(r + 1, id); put16(r + 3, max(20, (int)curMtu - 3) - 7); sendRaw(r, 5);
+        uint8_t r[5] = {OP_READY}; put16(r + 1, id); put16(r + 3, min(512, max(20, (int)curMtu - 3)) - 7); sendRaw(r, 5);
         break;
       }
       case OP_DATA: {

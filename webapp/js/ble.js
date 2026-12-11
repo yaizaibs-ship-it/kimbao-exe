@@ -8,6 +8,8 @@ import { crc32 } from './core/krle.js';
 const OP = PROTO.ops, ST = PROTO.status;
 export const STATUS_TEXT = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
 const enc = new TextEncoder(), dec = new TextDecoder();
+// Web Bluetooth no admite escrituras de más de 512 bytes aunque el MTU negociado sea mayor (iPhone: 517)
+const MAX_WRITE = 512, DATA_HDR = 7;
 // Puente oficial de beacio para páginas que usan navigator.bluetooth (solo se carga si hace falta)
 export const BEACIO_BRIDGE = 'https://cdn.beacio.com/@beacio/core@2.1.0/dist/auto.mjs';
 
@@ -76,7 +78,7 @@ export class KimbaoLink extends EventTarget {
     this._set('handshake', { name: this.device.name });
     const hello = await this.command({ cmd: 'HELLO' });
     if (hello.status !== ST.OK) throw new Error('La placa no respondió al saludo');
-    this.status = hello.json; this.maxChunk = Math.max(13, (hello.json?.mtu || 23) - 10);
+    this.status = hello.json; this.maxChunk = Math.max(13, Math.min((hello.json?.mtu || 23) - 3, MAX_WRITE) - DATA_HDR);
     this._set('connected', { name: this.device.name, status: this.status });
     this._log(`Conectada a ${this.device.name} · fw ${this.status?.fw} · MTU ${this.status?.mtu} · escritura ${this.useNR ? 'rápida (sin respuesta) + ventana' : 'con confirmación (segura)'}`, 'ok');
   }
@@ -166,7 +168,7 @@ export class KimbaoLink extends EventTarget {
       await this._write(begin);
       const early = await Promise.race([this._waitFor(P, 'READY', 6000), result.then(r => ({ early: r }))]);
       if (early && early.early) return early.early;
-      const chunk = Math.max(13, ready || this.maxChunk);
+      const chunk = Math.max(13, Math.min(ready || this.maxChunk, MAX_WRITE - DATA_HDR));
       let off = 0, rewoundTo = -1; const total = payload.length;
       // Ventana deslizante: como mucho PROTO.window bytes sin confirmar. Si la placa avisa de un hueco
       // (PROGRESS con flag=1), se retrocede a su última posición válida y se reenvía desde ahí.
