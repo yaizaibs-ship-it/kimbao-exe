@@ -1,0 +1,8 @@
+firmware/.pio/
+tools/cache/
+__pycache__/
+.DS_Store
+tests/parity
+tests/kimg_test
+tests/cpp_out.bin
+tests/crcs.txt

@@ -1,0 +1,182 @@
+{
+  "version": 2,
+  "canvas": {
+    "width": 96,
+    "height": 144
+  },
+  "display": {
+    "width": 320,
+    "height": 170,
+    "sprite_x": 15,
+    "sprite_y": 20
+  },
+  "base": "body/base.png",
+  "layer_order": [
+    "body",
+    "bottoms",
+    "shoes",
+    "tops",
+    "outerwear",
+    "accessories"
+  ],
+  "default_outfit": {
+    "tops": "tank_lime",
+    "bottoms": "jeans_blue",
+    "shoes": "sneakers_white",
+    "outerwear": null,
+    "accessories": null
+  },
+  "items": [
+    {
+      "id": "tank_white",
+      "category": "tops",
+      "label": "Tank blanca",
+      "file": "tops/tank_white.png",
+      "group": "tops"
+    },
+    {
+      "id": "tank_lime",
+      "category": "tops",
+      "label": "Tank lima",
+      "file": "tops/tank_lime.png",
+      "group": "tops"
+    },
+    {
+      "id": "tank_star",
+      "category": "tops",
+      "label": "Top negro estrella",
+      "file": "tops/tank_star.png",
+      "group": "tops"
+    },
+    {
+      "id": "tank_pink",
+      "category": "tops",
+      "label": "Top rosa estampado",
+      "file": "tops/tank_pink.png",
+      "group": "tops"
+    },
+    {
+      "id": "tee_star",
+      "category": "tops",
+      "label": "Camiseta estrella",
+      "file": "tops/tee_star.png",
+      "group": "tops"
+    },
+    {
+      "id": "long_black",
+      "category": "tops",
+      "label": "Top manga larga",
+      "file": "tops/long_black.png",
+      "group": "tops"
+    },
+    {
+      "id": "jeans_blue",
+      "category": "bottoms",
+      "label": "Vaqueros anchos",
+      "file": "bottoms/jeans_blue.png",
+      "group": "pantalones"
+    },
+    {
+      "id": "skirt_black",
+      "category": "bottoms",
+      "label": "Minifalda negra",
+      "file": "bottoms/skirt_black.png",
+      "group": "faldas"
+    },
+    {
+      "id": "skirt_beige",
+      "category": "bottoms",
+      "label": "Falda cargo beige",
+      "file": "bottoms/skirt_beige.png",
+      "group": "faldas"
+    },
+    {
+      "id": "sneakers_white",
+      "category": "shoes",
+      "label": "Zapatillas blancas",
+      "file": "shoes/sneakers_white.png",
+      "group": "zapatos"
+    },
+    {
+      "id": "boots_black",
+      "category": "shoes",
+      "label": "Botas negras",
+      "file": "shoes/boots_black.png",
+      "group": "zapatos"
+    },
+    {
+      "id": "heels_pink",
+      "category": "shoes",
+      "label": "Zapatos rosas",
+      "file": "shoes/heels_pink.png",
+      "group": "zapatos"
+    },
+    {
+      "id": "hoodie_pink",
+      "category": "outerwear",
+      "label": "Sudadera rosa",
+      "file": "outerwear/hoodie_pink.png",
+      "group": "chaquetas"
+    },
+    {
+      "id": "bag_star",
+      "category": "accessories",
+      "label": "Bolso estrella",
+      "file": "accessories/bag_star.png",
+      "group": "accesorios"
+    },
+    {
+      "id": "bow_pink",
+      "category": "accessories",
+      "label": "Lazo rosa",
+      "file": "accessories/bow_pink.png",
+      "group": "accesorios"
+    }
+  ],
+  "notes": "Base = muñeca de Yaiza (Unknown-3.png) reducida a 96x144 con tools/make_base_sprite.py. Todas las capas: PNG RGBA 96x144, origen 0,0. Para añadir prendas: copia el PNG en su carpeta y añade una entrada en items. 'category' debe existir en layer_order.",
+  "categories": {
+    "tops": "Tops",
+    "bottoms": "Pantalones y faldas",
+    "shoes": "Zapatos",
+    "outerwear": "Chaquetas",
+    "accessories": "Accesorios"
+  },
+  "groups": [
+    {
+      "id": "tops",
+      "label": "Tops",
+      "icon": "top"
+    },
+    {
+      "id": "pantalones",
+      "label": "Pantalones",
+      "icon": "pants"
+    },
+    {
+      "id": "faldas",
+      "label": "Faldas",
+      "icon": "bow"
+    },
+    {
+      "id": "vestidos",
+      "label": "Vestidos",
+      "icon": "heart"
+    },
+    {
+      "id": "chaquetas",
+      "label": "Chaquetas",
+      "icon": "jacket"
+    },
+    {
+      "id": "zapatos",
+      "label": "Zapatos",
+      "icon": "shoe"
+    },
+    {
+      "id": "accesorios",
+      "label": "Accesorios",
+      "icon": "star"
+    }
+  ],
+  "how_to_add": "1) Dibuja la prenda en un PNG RGBA de 96x144 con fondo transparente, sobre la misma pose (usa body/base.png como guía). 2) Guárdalo en la carpeta de su categoría. 3) Añade {id, category, group, label, file} a items. Para vestidos: category 'tops', group 'vestidos' y \"covers\": [\"bottoms\"]. No hace falta tocar el código ni el firmware."
+}
