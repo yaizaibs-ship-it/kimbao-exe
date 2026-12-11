@@ -1,5 +1,4 @@
-// Instala en la LilyGO los recursos que el firmware no lleva dentro (así el firmware es solo texto):
-// las animaciones originales (zlib) y la pantalla del armario. Se hace una vez; la placa los guarda.
+// Envía a la LilyGO la pantalla del armario si aún no la tiene (~16 KB). Las animaciones van en el firmware.
 import { app, toast, log, store } from './app.js';
 import { encodeKIMG } from './core/krle.js';
 import { PROTO } from './protocol_gen.js';
@@ -22,15 +21,7 @@ export async function installResources({ force = false, onProgress } = {}) {
       if (r.status !== PROTO.status.OK) { toast('No se pudo enviar el armario'); ok = false; }
       else await app.link.command({ cmd: 'SET_MODE', mode: app.cfg.mode || 'WARDROBE' });
     }
-    // 2) después las animaciones originales (~140–180 KB cada una; solo la primera vez)
-    const todo = ANIMS.filter(([name]) => force || !have[name]);
-    for (let i = 0; i < todo.length; i++) {
-      const [name, url, label] = todo[i];
-      toast(`Instalando la animación de ${label} (${i + 1}/${todo.length}). Puede tardar un minuto; deja la app abierta.`, 90000);
-      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-      const r = await app.link.upload(name, bytes, p => onProgress?.(name, p));
-      if (r.status !== PROTO.status.OK) { toast(`No se pudo instalar ${label}`); ok = false; }
-    }
+    const todo = [];   // las animaciones ya van dentro del firmware: no se envían por Bluetooth
     const st = await app.link.command({ cmd: 'GET_STATUS' });
     if (ok && (todo.length || force)) toast('Todo instalado en tu LilyGO ♥');
     return ok && st.status === PROTO.status.OK;

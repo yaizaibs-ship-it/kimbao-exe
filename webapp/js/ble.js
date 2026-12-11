@@ -38,7 +38,7 @@ export class KimbaoLink extends EventTarget {
     this.seq = 0; this.pending = new Map(); this.events = []; this.chain = Promise.resolve();
     this.msgChain = Promise.resolve(); this.autoReconnect = true; this.userDisconnect = false; this.maxChunk = 13;
     this.useNR = false; this.status = null;
-    this.fastWrites = false;   // escritura sin respuesta: opcional (en iPhone/beacio puede perder paquetes)
+    this.fastWrites = true;   // escritura sin respuesta + ventana; si falla, pasa sola a la segura
   }
   _set(state, detail) { this.state = state; this.dispatchEvent(new CustomEvent('state', { detail: { state, ...detail } })); }
   _log(text, kind = 'info') { this.dispatchEvent(new CustomEvent('log', { detail: { text, kind, t: new Date() } })); }
@@ -145,9 +145,13 @@ export class KimbaoLink extends EventTarget {
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const r = await this._transfer(kind, name, payload, onProgress);
-        if (r.status === ST.CRC_MISMATCH || r.status === ST.BAD_LENGTH || r.status === ST.OUT_OF_ORDER) { last = r; this._log(`Reintento ${attempt}: ${STATUS_TEXT[r.status]}`, 'warn'); continue; }
+        if (r.status === ST.CRC_MISMATCH || r.status === ST.BAD_LENGTH || r.status === ST.OUT_OF_ORDER) { last = r; if (this.useNR) { this.useNR = false; this._log('Paquetes perdidos con la escritura rápida: paso a la segura', 'warn'); } this._log(`Reintento ${attempt}: ${STATUS_TEXT[r.status]}`, 'warn'); continue; }
         return r;
-      } catch (e) { last = e; if (!this.rx) throw e; this._log(`Reintento ${attempt}: ${e.message}`, 'warn'); }
+      } catch (e) {
+        last = e; if (!this.rx) throw e;
+        if (this.useNR) { this.useNR = false; this._log('La escritura rápida falló: sigo con la segura (con confirmación)', 'warn'); }
+        this._log(`Reintento ${attempt}: ${e.message}`, 'warn');
+      }
     }
     if (last instanceof Error) throw last; return last;
   }

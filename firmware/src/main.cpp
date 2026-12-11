@@ -10,6 +10,7 @@
 #include "anim_meta.h"
 #include "store.h"
 #include "link.h"
+#include <anim_data.h>   // animaciones originales comprimidas, dentro del firmware
 
 #include "miniz.h"   // descompresor zlib de la ROM del ESP32-S3
 
@@ -51,21 +52,18 @@ static void present(bool force) {
 // Las animaciones originales se instalan desde la web app (recurso anim_<id>.z, zlib) y se
 // descomprimen a PSRAM la primera vez que se muestran. Así el firmware es solo texto.
 struct Anim {
-  const KAnimMeta* meta; const char* file; uint16_t* frames = nullptr;
+  const KAnimMeta* meta; const uint8_t* z; size_t zLen; uint16_t* frames = nullptr;
   uint8_t pos = 0; bool inBlink = false, afterBlink = false; uint32_t frameAt = 0, frameDur = 0, nextBlink = 0;
   size_t bytes() const { return (size_t)meta->frames * PIX * 2; }
-  void unload() { if (frames) { free(frames); frames = nullptr; } }
-  bool load() {
+  bool load() {   // se descomprime a PSRAM la primera vez que se muestra
     if (frames) return true;
-    std::vector<uint8_t> z; if (!Store::readResource(file, z)) return false;
     frames = (uint16_t*)ps_malloc(bytes()); if (!frames) return false;
-    size_t n = inflateTo(frames, bytes(), z.data(), z.size());
-    if (n != bytes()) { unload(); return false; }
+    if (inflateTo(frames, bytes(), z, zLen) != bytes()) { free(frames); frames = nullptr; return false; }
     return true;
   }
   uint16_t* frame(uint8_t i) { return frames + (size_t)i * PIX; }
 };
-static Anim animComputer{&ANIM_COMPUTER_META, "anim_computer.z"}, animSewing{&ANIM_SEWING_META, "anim_sewing.z"};
+static Anim animComputer{&ANIM_COMPUTER_META, ANIM_COMPUTER_Z, ANIM_COMPUTER_Z_LEN}, animSewing{&ANIM_SEWING_META, ANIM_SEWING_Z, ANIM_SEWING_Z_LEN};
 
 // Pantalla propia (sin recursos): ventana XP rosa con un mensaje, con las fuentes pixel compartidas
 static const char* noticeL1 = nullptr; static const char* noticeL2 = nullptr;
@@ -131,8 +129,8 @@ static void enter(uint8_t m, uint32_t now) {
   switch (m) {
     case MODE_WARDROBE: showWardrobe(); break;
     case MODE_TEXT: noticeL1 = nullptr; text.restart(); break;
-    case MODE_SEWING: if (animSewing.load()) animStart(animSewing, now); else notice("Costura", "Instala las animaciones desde la app"); break;
-    case MODE_COMPUTER: if (animComputer.load()) animStart(animComputer, now); else notice("Ordenador", "Instala las animaciones desde la app"); break;
+    case MODE_SEWING: if (animSewing.load()) animStart(animSewing, now); else notice("Costura", "No hay memoria para la animacion"); break;
+    case MODE_COMPUTER: if (animComputer.load()) animStart(animComputer, now); else notice("Ordenador", "No hay memoria para la animacion"); break;
   }
 }
 static uint8_t nextAuto(uint8_t from) {
@@ -167,7 +165,7 @@ static String statusJson() {
   o["fsUsed"] = Store::fsUsed(); o["fsTotal"] = Store::fsTotal(); o["psramFree"] = ESP.getFreePsram();
   o["hasWardrobe"] = Store::hasResource("wardrobe.kimg");
   JsonObject r = o["resources"].to<JsonObject>();
-  r["wardrobe.kimg"] = Store::hasResource("wardrobe.kimg"); r["anim_sewing.z"] = Store::hasResource("anim_sewing.z"); r["anim_computer.z"] = Store::hasResource("anim_computer.z");
+  r["wardrobe.kimg"] = Store::hasResource("wardrobe.kimg"); r["anim_sewing.z"] = true; r["anim_computer.z"] = true;   // van dentro del firmware
   o["textItems"] = (int)(text.layouts.size());
   String s; serializeJson(d, s); return s;
 }
@@ -182,21 +180,12 @@ static void handle(InMessage& m) {
     else {
       size_t L = strlen(m.name); KimgInfo info;
       bool isKimg = L > 5 && strcmp(m.name + L - 5, ".kimg") == 0;
-      Anim* an = !strcmp(m.name, "anim_sewing.z") ? &animSewing : !strcmp(m.name, "anim_computer.z") ? &animComputer : nullptr;
-      if (an) {   // comprueba que el zlib descomprime exactamente al tamaño esperado antes de guardarlo
-        an->unload(); uint16_t* tmp = (uint16_t*)ps_malloc(an->bytes());
-        size_t n = tmp ? inflateTo(tmp, an->bytes(), m.data, m.len) : 0;
-        if (tmp) free(tmp);
-        Serial.printf("[kimbao] %s descomprime a %u (esperado %u)\n", m.name, (unsigned)n, (unsigned)an->bytes());
-        if (n != an->bytes()) { Link::finish(m, ST_BAD_ARGS, "{\"error\":\"animacion no valida\"}"); free(m.data); return; }
-      }
       if (isKimg && (!kimg_header(m.data, m.len, info) || info.w != KB_SCREEN_W || info.h != KB_SCREEN_H || !kimg_decode(m.data, m.len, fb, PIX))) {
         st = ST_BAD_ARGS; memcpy(fb, shown, PIX * 2);
       } else if (!Store::saveResource(m.name, m.data, m.len)) st = ST_FS_ERROR;
       else {
         if (isKimg) memcpy(fb, shown, PIX * 2);
         if (strcmp(m.name, "wardrobe.kimg") == 0) wardrobeDirty = true;
-        if (an && (active == MODE_SEWING || active == MODE_COMPUTER)) enter(active, millis());
         reply = String("{\"stored\":\"") + m.name + "\",\"bytes\":" + m.len + "}";
       }
     }
@@ -280,6 +269,7 @@ void setup() {
   }
   canvas = {fb, KB_SCREEN_W, KB_SCREEN_H};
   Store::begin();
+  Store::deleteResource("anim_sewing.z"); Store::deleteResource("anim_computer.z");   // ya van en el firmware: libera memoria
   Serial.printf("[kimbao] LittleFS %u/%u bytes · modo guardado %s\n", (unsigned)Store::fsUsed(), (unsigned)Store::fsTotal(), KMODE_NAMES[Store::cfg().mode % MODE_COUNT]);
   lcd.init(); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);

@@ -30,8 +30,8 @@ export const app = {
   anims: {}, logLines: [], bt: null,
 };
 app.link.autoReconnect = store.get('autoReconnect', true);
-app.link.fastWrites = store.get('fastWrites', false);
-export const WEBAPP_VERSION = '1.3';
+app.link.fastWrites = store.get('fastWrites2', true);
+export const WEBAPP_VERSION = '1.4';
 
 export function toast(msg, ms = 2600) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');

@@ -15,10 +15,10 @@ export class BluetoothApp {
           <button class="xp-btn" data-a="disconnect">Desconectar</button>
           <button class="xp-btn" data-a="status">Recuperar configuración</button>
           <button class="xp-btn" data-a="ping">Probar (PING)</button>
-          <button class="xp-btn" data-a="install">Reinstalar animaciones</button>
+          <button class="xp-btn" data-a="install">Reenviar mi muñeca</button>
         </div>
         <label class="row"><input type="checkbox" class="rec"> <span>Reconexión automática</span></label>
-        <label class="row"><input type="checkbox" class="fast"> <span>Transferencia rápida (experimental; si falla, desactívala)</span></label>
+        <label class="row"><input type="checkbox" class="fast"> <span>Transferencia rápida (si falla, la app pasa sola a la segura)</span></label>
       </fieldset>
       <fieldset><legend>Compatibilidad de este navegador</legend><dl class="kv compat"></dl></fieldset>
       <fieldset><legend>Registro (confirmaciones reales de la placa)</legend><div class="log sunken" aria-live="polite"></div>
@@ -31,7 +31,7 @@ export class BluetoothApp {
     el.querySelector('.rec').checked = app.link.autoReconnect;
     el.querySelector('.rec').onchange = e => { app.link.autoReconnect = e.target.checked; store.set('autoReconnect', e.target.checked); };
     el.querySelector('.fast').checked = app.link.fastWrites;
-    el.querySelector('.fast').onchange = e => { app.link.fastWrites = e.target.checked; store.set('fastWrites', e.target.checked); toast('Se aplica al volver a conectar'); };
+    el.querySelector('.fast').onchange = e => { app.link.fastWrites = e.target.checked; store.set('fastWrites2', e.target.checked); toast('Se aplica al volver a conectar'); };
     el.querySelector('.demo').checked = app.demo;
     el.querySelector('.demo').onchange = e => { app.demo = e.target.checked; store.set('demo', app.demo); app.link.dispatchEvent(new CustomEvent('state', { detail: { state: app.link.state } })); toast(app.demo ? 'Modo demo activado' : 'Modo demo desactivado'); };
     this.onLog = () => this.renderLog(); this.onState = () => this.renderStatus();
@@ -44,7 +44,7 @@ export class BluetoothApp {
     const rows = [['Estado', { connected: 'Conectada ♥', connecting: 'Conectando…', handshake: 'Verificando…', reconnecting: 'Reconectando…', disconnected: 'Desconectada' }[app.link.state]],
       ['Nombre', app.link.device?.name || PROTO.name], ['Firmware', s?.fw || '—'], ['Protocolo', s ? `v${s.proto} · MTU ${s.mtu}` : '—'],
       ['Batería', s?.battery_mV ? `${(s.battery_mV / 1000).toFixed(2)} V${s.battery_mV > 4400 ? ' (USB)' : ''}` : '—'],
-      ['Memoria', s ? `${Math.round(s.fsUsed / 1024)} / ${Math.round(s.fsTotal / 1024)} KB` : '—'], ['Mostrando', s?.showing || '—'], ['Animaciones', s?.resources ? (s.resources['anim_sewing.z'] && s.resources['anim_computer.z'] ? 'Instaladas ✓' : 'Faltan (se instalan al conectar)') : '—'], ['Encendida', s ? `${Math.floor(s.uptime_s / 60)} min` : '—']];
+      ['Memoria', s ? `${Math.round(s.fsUsed / 1024)} / ${Math.round(s.fsTotal / 1024)} KB` : '—'], ['Mostrando', s?.showing || '—'], ['Animaciones', s ? 'Dentro del firmware ✓' : '—'], ['Encendida', s ? `${Math.floor(s.uptime_s / 60)} min` : '—']];
     this.el.querySelector('.st').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     setStatusbar(this.el, c ? 'Conectada' : 'Sin conexión', s?.fw ? 'fw ' + s.fw : '');
   }
