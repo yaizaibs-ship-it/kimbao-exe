@@ -148,7 +148,9 @@ public:
 
 // Ajuste de color oficial de LILYGO para esta pantalla (examples/tft de T-Display-S3):
 // voltajes y curvas de gamma del ST7789. Sin él los rosas se ven saturados/rojizos.
-static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d) {
+// mode 1 = ajuste completo de LilyGO (voltajes + gamma); mode 2 = solo las curvas de gamma
+static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d, uint8_t mode = 1) {
+  if (mode == 0) return;
   static const uint8_t seq[] = {
     0xB2, 5, 0x0B, 0x0B, 0x00, 0x33, 0x33,
     0xB7, 1, 0x75,
@@ -164,7 +166,12 @@ static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d) {
     0xE1, 14, 0xF0, 0x08, 0x0C, 0x0B, 0x09, 0x24, 0x2B, 0x22, 0x43, 0x38, 0x15, 0x16, 0x2F, 0x37,
   };
   d.startWrite();
-  for (size_t i = 0; i < sizeof(seq);) { uint8_t cmd = seq[i++], n = seq[i++]; d.writeCommand(cmd); while (n--) d.writeData(seq[i++]); }
+  for (size_t i = 0; i < sizeof(seq);) {
+    uint8_t cmd = seq[i++], n = seq[i++];
+    bool gamma = (cmd == 0xE0 || cmd == 0xE1);
+    if (mode == 2 && !gamma) { i += n; continue; }
+    d.writeCommand(cmd); while (n--) d.writeData(seq[i++]);
+  }
   d.endWrite();
 }
 
@@ -379,6 +386,7 @@ struct Config {
   uint16_t autoInterval = 30;        // s: 15, 30, 60, 300
   uint8_t autoMask = 0b1101;         // bits por modo: WARDROBE|TEXT|SEWING|COMPUTER (por defecto sin TEXT si no hay frases)
   uint8_t rotation = 1;              // 1 ó 3 (girar 180°)
+  uint8_t colorMode = 0;             // 0 estándar · 1 ajuste LilyGO completo · 2 solo gamma LilyGO
   String outfitJson = "{}";          // ids de prendas aplicadas (para que la app recupere el estado)
   bool textLoop = true;
 };
@@ -428,7 +436,7 @@ void configToJson(JsonObject o) {
   o["idleMode"] = C.idleMode == IDLE_KEEP ? "KEEP" : KMODE_NAMES[C.idleMode];
   o["brightness"] = C.brightness; o["animSpeed"] = C.animSpeed;
   o["blinkMin"] = C.blinkMin; o["blinkMax"] = C.blinkMax;
-  o["autoInterval"] = C.autoInterval; o["rotation"] = C.rotation; o["textLoop"] = C.textLoop;
+  o["autoInterval"] = C.autoInterval; o["rotation"] = C.rotation; o["textLoop"] = C.textLoop; o["colorMode"] = C.colorMode;
   JsonArray am = o["autoModes"].to<JsonArray>();
   for (int i = 0; i < MODE_AUTO; i++) if (C.autoMask & (1 << i)) am.add(KMODE_NAMES[i]);
   JsonDocument od; if (!deserializeJson(od, C.outfitJson)) o["outfit"] = od.as<JsonObjectConst>();
@@ -446,6 +454,7 @@ bool configFromJson(JsonObjectConst o) {
   if (C.blinkMax < C.blinkMin) C.blinkMax = C.blinkMin;
   if (o["autoInterval"].is<int>()) { int v = o["autoInterval"]; C.autoInterval = (v == 15 || v == 30 || v == 60 || v == 300) ? v : C.autoInterval; if (!(v == 15 || v == 30 || v == 60 || v == 300)) ok = false; }
   if (o["rotation"].is<int>()) C.rotation = ((int)o["rotation"] == 3) ? 3 : 1;
+  if (o["colorMode"].is<int>()) C.colorMode = constrain((int)o["colorMode"], 0, 2);
   if (o["textLoop"].is<bool>()) C.textLoop = o["textLoop"];
   if (o["autoModes"].is<JsonArrayConst>()) {
     uint8_t mask = 0; for (const char* s : o["autoModes"].as<JsonArrayConst>()) { int m = modeFromName(s); if (m >= 0 && m < MODE_AUTO) mask |= 1 << m; }
@@ -909,10 +918,13 @@ static void handle(InMessage& m) {
   else if (!strcmp(cmd, "SET_ANIMATION_SPEED")) { c.animSpeed = constrain((int)(o["percent"] | 100), 25, 300); Store::markDirty(); }
   else if (!strcmp(cmd, "SET_BRIGHTNESS")) { c.brightness = constrain((int)(o["value"] | 200), 5, 255); lcd.setBrightness(c.brightness); Store::markDirty(); }
   else if (!strcmp(cmd, "SET_SETTINGS")) {
-    uint8_t prevMode = c.mode, prevRot = c.rotation;
+    uint8_t prevMode = c.mode, prevRot = c.rotation, prevColor = c.colorMode;
     if (!o["settings"].is<JsonObjectConst>() || !Store::configFromJson(o["settings"])) st = ST_BAD_ARGS;
     lcd.setBrightness(c.brightness);
-    if (c.rotation != prevRot) { lcd.setRotation(c.rotation); present(true); }
+    if (c.colorMode != prevColor) {   // reinicia el panel con el ajuste elegido y redibuja
+      lcd.init(); applyLilygoPanelTuning(lcd, c.colorMode); lcd.setRotation(c.rotation); lcd.setBrightness(c.brightness); present(true);
+      Serial.printf("[kimbao] color de pantalla %u\n", c.colorMode);
+    } else if (c.rotation != prevRot) { lcd.setRotation(c.rotation); present(true); }
     if (c.mode != prevMode) remode = true;
     if (o["settings"]["textLoop"].is<bool>()) reloadText();
   }
@@ -947,7 +959,7 @@ void setup() {
   fb = (uint16_t*)ps_malloc(PIX * 2); shown = (uint16_t*)ps_malloc(PIX * 2);
   if (!fb || !shown) {   // sin PSRAM no hay búferes: avisar en pantalla en vez de colgarse
     Serial.println("[kimbao] ERROR: no hay PSRAM. Compila con board lilygo-t-display-s3 y memory_type qio_opi");
-    lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
+    lcd.init(); lcd.setRotation(1); lcd.setBrightness(200); lcd.fillScreen(0xF81F);
     lcd.setTextColor(0xFFFF); lcd.setTextSize(2); lcd.setCursor(10, 60); lcd.print("KIMBAO.exe: falta PSRAM");
     lcd.setTextSize(1); lcd.setCursor(10, 95); lcd.print("Activa PSRAM OPI (qio_opi) al compilar");
     while (true) delay(1000);
@@ -956,7 +968,7 @@ void setup() {
   Store::begin();
   Store::deleteResource("anim_sewing.z"); Store::deleteResource("anim_computer.z");   // ya van en el firmware: libera memoria
   Serial.printf("[kimbao] LittleFS %u/%u bytes · modo guardado %s\n", (unsigned)Store::fsUsed(), (unsigned)Store::fsTotal(), KMODE_NAMES[Store::cfg().mode % MODE_COUNT]);
-  lcd.init(); applyLilygoPanelTuning(lcd); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
+  lcd.init(); applyLilygoPanelTuning(lcd, Store::cfg().colorMode); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);
   notice("\xC2\xA1Hola!", "Cargando...");   // primera imagen inmediata (nunca pantalla negra)
   randomSeed(esp_random());

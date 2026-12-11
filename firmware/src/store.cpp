@@ -18,7 +18,7 @@ void configToJson(JsonObject o) {
   o["idleMode"] = C.idleMode == IDLE_KEEP ? "KEEP" : KMODE_NAMES[C.idleMode];
   o["brightness"] = C.brightness; o["animSpeed"] = C.animSpeed;
   o["blinkMin"] = C.blinkMin; o["blinkMax"] = C.blinkMax;
-  o["autoInterval"] = C.autoInterval; o["rotation"] = C.rotation; o["textLoop"] = C.textLoop;
+  o["autoInterval"] = C.autoInterval; o["rotation"] = C.rotation; o["textLoop"] = C.textLoop; o["colorMode"] = C.colorMode;
   JsonArray am = o["autoModes"].to<JsonArray>();
   for (int i = 0; i < MODE_AUTO; i++) if (C.autoMask & (1 << i)) am.add(KMODE_NAMES[i]);
   JsonDocument od; if (!deserializeJson(od, C.outfitJson)) o["outfit"] = od.as<JsonObjectConst>();
@@ -36,6 +36,7 @@ bool configFromJson(JsonObjectConst o) {
   if (C.blinkMax < C.blinkMin) C.blinkMax = C.blinkMin;
   if (o["autoInterval"].is<int>()) { int v = o["autoInterval"]; C.autoInterval = (v == 15 || v == 30 || v == 60 || v == 300) ? v : C.autoInterval; if (!(v == 15 || v == 30 || v == 60 || v == 300)) ok = false; }
   if (o["rotation"].is<int>()) C.rotation = ((int)o["rotation"] == 3) ? 3 : 1;
+  if (o["colorMode"].is<int>()) C.colorMode = constrain((int)o["colorMode"], 0, 2);
   if (o["textLoop"].is<bool>()) C.textLoop = o["textLoop"];
   if (o["autoModes"].is<JsonArrayConst>()) {
     uint8_t mask = 0; for (const char* s : o["autoModes"].as<JsonArrayConst>()) { int m = modeFromName(s); if (m >= 0 && m < MODE_AUTO) mask |= 1 << m; }

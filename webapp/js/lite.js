@@ -7,7 +7,7 @@ import { encodeKIMG } from './core/krle.js';
 import { renderWardrobe, outfitLayers } from './core/scene.js';
 import { TextPlayer } from './core/textfx.js';
 
-const VERSION = '2.0 ligera';
+const VERSION = '2.1 ligera';
 const $ = id => document.getElementById(id);
 const store = {
   get(k, d) { try { const v = localStorage.getItem('kimbao.lite.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
@@ -45,6 +45,7 @@ link.addEventListener('state', async e => {
   if (e.detail.state === 'connected') {
     toast('♥ LilyGO conectada');
     if (link.status?.config?.brightness) $('bright').value = link.status.config.brightness;
+    if (link.status?.config?.colorMode !== undefined) $('color').value = link.status.config.colorMode;
     if (!link.status?.hasWardrobe) { log('La placa aún no tiene la muñeca: la envío'); sendOutfit(); }
   }
 });
@@ -79,6 +80,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('main > .panel:not(.extra)').forEach(p => p.hidden = p.id !== b.dataset.tab);
 });
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => send(b.textContent, () => link.command({ cmd: 'SET_MODE', mode: b.dataset.mode })));
+$('color').onchange = e => send('Color de pantalla', () => link.command({ cmd: 'SET_SETTINGS', settings: { colorMode: +e.target.value } }));
 let brightT; $('bright').oninput = e => { clearTimeout(brightT); brightT = setTimeout(() => { if (link.state === 'connected' && !busy) link.command({ cmd: 'SET_BRIGHTNESS', value: +e.target.value }).catch(() => {}); }, 300); };
 
 // ---------- armario sencillo ----------

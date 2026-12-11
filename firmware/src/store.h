@@ -18,6 +18,7 @@ struct Config {
   uint16_t autoInterval = 30;        // s: 15, 30, 60, 300
   uint8_t autoMask = 0b1101;         // bits por modo: WARDROBE|TEXT|SEWING|COMPUTER (por defecto sin TEXT si no hay frases)
   uint8_t rotation = 1;              // 1 ó 3 (girar 180°)
+  uint8_t colorMode = 0;             // 0 estándar · 1 ajuste LilyGO completo · 2 solo gamma LilyGO
   String outfitJson = "{}";          // ids de prendas aplicadas (para que la app recupere el estado)
   bool textLoop = true;
 };

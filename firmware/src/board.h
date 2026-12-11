@@ -39,7 +39,9 @@ public:
 
 // Ajuste de color oficial de LILYGO para esta pantalla (examples/tft de T-Display-S3):
 // voltajes y curvas de gamma del ST7789. Sin él los rosas se ven saturados/rojizos.
-static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d) {
+// mode 1 = ajuste completo de LilyGO (voltajes + gamma); mode 2 = solo las curvas de gamma
+static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d, uint8_t mode = 1) {
+  if (mode == 0) return;
   static const uint8_t seq[] = {
     0xB2, 5, 0x0B, 0x0B, 0x00, 0x33, 0x33,
     0xB7, 1, 0x75,
@@ -55,6 +57,11 @@ static inline void applyLilygoPanelTuning(lgfx::LGFX_Device& d) {
     0xE1, 14, 0xF0, 0x08, 0x0C, 0x0B, 0x09, 0x24, 0x2B, 0x22, 0x43, 0x38, 0x15, 0x16, 0x2F, 0x37,
   };
   d.startWrite();
-  for (size_t i = 0; i < sizeof(seq);) { uint8_t cmd = seq[i++], n = seq[i++]; d.writeCommand(cmd); while (n--) d.writeData(seq[i++]); }
+  for (size_t i = 0; i < sizeof(seq);) {
+    uint8_t cmd = seq[i++], n = seq[i++];
+    bool gamma = (cmd == 0xE0 || cmd == 0xE1);
+    if (mode == 2 && !gamma) { i += n; continue; }
+    d.writeCommand(cmd); while (n--) d.writeData(seq[i++]);
+  }
   d.endWrite();
 }
