@@ -15,6 +15,7 @@ export class BluetoothApp {
           <button class="xp-btn" data-a="disconnect">Desconectar</button>
           <button class="xp-btn" data-a="status">Recuperar configuración</button>
           <button class="xp-btn" data-a="ping">Probar (PING)</button>
+          <button class="xp-btn" data-a="install">Reinstalar animaciones</button>
         </div>
         <label class="row"><input type="checkbox" class="rec"> <span>Reconexión automática</span></label>
       </fieldset>
@@ -39,7 +40,7 @@ export class BluetoothApp {
     const rows = [['Estado', { connected: 'Conectada ♥', connecting: 'Conectando…', handshake: 'Verificando…', reconnecting: 'Reconectando…', disconnected: 'Desconectada' }[app.link.state]],
       ['Nombre', app.link.device?.name || PROTO.name], ['Firmware', s?.fw || '—'], ['Protocolo', s ? `v${s.proto} · MTU ${s.mtu}` : '—'],
       ['Batería', s?.battery_mV ? `${(s.battery_mV / 1000).toFixed(2)} V${s.battery_mV > 4400 ? ' (USB)' : ''}` : '—'],
-      ['Memoria', s ? `${Math.round(s.fsUsed / 1024)} / ${Math.round(s.fsTotal / 1024)} KB` : '—'], ['Mostrando', s?.showing || '—'], ['Encendida', s ? `${Math.floor(s.uptime_s / 60)} min` : '—']];
+      ['Memoria', s ? `${Math.round(s.fsUsed / 1024)} / ${Math.round(s.fsTotal / 1024)} KB` : '—'], ['Mostrando', s?.showing || '—'], ['Animaciones', s?.resources ? (s.resources['anim_sewing.z'] && s.resources['anim_computer.z'] ? 'Instaladas ✓' : 'Faltan (se instalan al conectar)') : '—'], ['Encendida', s ? `${Math.floor(s.uptime_s / 60)} min` : '—']];
     this.el.querySelector('.st').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     setStatusbar(this.el, c ? 'Conectada' : 'Sin conexión', s?.fw ? 'fw ' + s.fw : '');
   }
@@ -62,5 +63,9 @@ export class BluetoothApp {
     if (a === 'reconnect') { try { await app.link.reconnect(); } catch (e) { toast(e.message); log(e.message, 'err'); } }
     if (a === 'status') { const r = await onDevice('Recuperar configuración', () => app.link.command({ cmd: 'GET_STATUS' })); if (r.ok) toast('Configuración recuperada'); }
     if (a === 'ping') { await onDevice('PING', () => app.link.command({ cmd: 'PING' })); }
+    if (a === 'install') {
+      if (app.link.state !== 'connected') { toast('Conecta tu LilyGO primero'); return; }
+      const { installResources } = await import('../resources.js'); await installResources({ force: true });
+    }
   }
 }

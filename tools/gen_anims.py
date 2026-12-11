@@ -1,5 +1,5 @@
 """Convierte las animaciones originales (GIF 320x170) en:
-  firmware/data_embed/anim_<id>.bin   fotogramas únicos RGB565 (little-endian, sin modificar la imagen)
+  webapp/anim/<id>/anim.z             fotogramas únicos RGB565 LE comprimidos con zlib; la web los instala en la placa por BLE
   firmware/src/anim_meta.h            secuencia, duraciones y fotograma de parpadeo
   webapp/anim/<id>/fN.png + anim.json la misma secuencia para la previsualización web
 La secuencia original se respeta; el fotograma de parpadeo (140 ms) se extrae y el firmware
@@ -31,7 +31,8 @@ for aid,path in SRC.items():
         f=frames[i]; f.save(f'{ROOT}/webapp/anim/{aid}/f{k}.png')
         for r,g,b in f.get_flattened_data() if hasattr(f,'get_flattened_data') else f.getdata():
             v=((r>>3)<<11)|((g>>2)<<5)|(b>>3); raw+=bytes((v&255,v>>8))
-    open(f'{ROOT}/firmware/data_embed/anim_{aid}.bin','wb').write(raw)
+    import zlib
+    open(f'{ROOT}/webapp/anim/{aid}/anim.z','wb').write(zlib.compress(bytes(raw),9))   # se instala en la placa por BLE
     meta[aid]={'frames':len(uniq),'seq':[index[hs[i]] for i in seq],'dur':[durs[i] for i in seq],
                'blink':index[hs[bi]],'blinkDur':durs[bi],'blinkHost':index[host]}
     json.dump(meta[aid],open(f'{ROOT}/webapp/anim/{aid}/anim.json','w'))

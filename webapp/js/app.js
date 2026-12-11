@@ -116,6 +116,8 @@ app.link.addEventListener('state', async e => {
     syncFromStatus(e.detail.status);
     toast('♥ LilyGO conectada');
     try { const t = await app.link.command({ cmd: 'GET_TEXT' }); if (t.json) { setMirrorPlaylist(t.json); } } catch { }
+    const res = e.detail.status?.resources;
+    if (res && Object.values(res).some(v => !v)) { const { installResources } = await import('./resources.js'); await installResources(); }
     document.dispatchEvent(new CustomEvent('kimbao-connected'));
   }
 });

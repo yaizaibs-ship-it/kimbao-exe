@@ -30,6 +30,8 @@ uint16_t lerp565(uint16_t a, uint16_t b, float k);
 uint8_t fontIndex(const char* id);
 void layoutItem(const TextItem& it, TextLayout& L);
 void renderItem(Canvas565& fb, const TextLayout& L, uint32_t t);
+int stringWidth(const char* utf8, uint8_t font, int s);
+void drawString(Canvas565& fb, const char* utf8, uint8_t font, int x, int y, int s, uint16_t color);
 
 class TextPlayer {
 public:

@@ -139,3 +139,9 @@ void TextPlayer::render(Canvas565& fb, uint32_t now) {
   }
   renderItem(fb, layouts[idx], t);
 }
+
+int stringWidth(const char* s, uint8_t font, int sz) { return textWidth(KFONTS[font], utf8(String(s)), sz); }
+void drawString(Canvas565& fb, const char* s, uint8_t font, int x, int y, int sz, uint16_t color) {
+  const KFont& f = KFONTS[font];
+  for (auto cp : utf8(String(s))) { drawGlyph(fb, f, cp, x, y, sz, color); x += findGlyph(f, cp)->adv * sz; }
+}

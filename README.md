@@ -17,7 +17,7 @@ kimbao/
 │       └── apps/             ← Armario, Texto, Cosiendo/Creative, Ajustes, Bluetooth, Conversor
 ├── firmware/                 ← PlatformIO (Arduino-ESP32 3.3 / IDF 5.5), igual que tu proyecto Schematik
 │   ├── src/ main · board (pantalla y pines) · link (BLE) · store (NVS + LittleFS) · textfx · krle
-│   ├── data_embed/           ← animaciones RGB565 y armario por defecto incrustados en la flash
+├── firmware_schematik/       ← el mismo firmware en UN solo main.cpp (solo texto) para pegar en Schematik
 │   └── flash_package/        ← binarios listos: mismos offsets que tu firmware actual
 ├── tools/                    ← generadores, conversor RGB565 (CLI) y build_all.sh
 ├── tests/                    ← paridad web↔placa, códec, transporte con fallos y UI
@@ -33,7 +33,7 @@ kimbao/
   envía comprimida (KIMG, unos 16 KB frente a 108 KB). Una prenda nueva = PNG + entrada JSON,
   sin recompilar nada.
 * **Animaciones originales sin tocar**: cada GIF solo tiene 4–5 fotogramas distintos. Se guardan tal
-  cual en RGB565 y se reproduce la secuencia original. El fotograma de parpadeo del propio GIF se
+  cual en RGB565 (comprimidas sin pérdida; la app las instala en la placa al conectar) y se reproduce la secuencia original. El fotograma de parpadeo del propio GIF se
   inserta cada 5–8 s (configurable) después del fotograma al que pertenece, para que no se note el salto.
 * **Sin parpadeos de pantalla**: doble búfer en PSRAM. Solo se envían a la pantalla las filas que
   cambian, se usa `millis()` y nunca `delay()` para animar.

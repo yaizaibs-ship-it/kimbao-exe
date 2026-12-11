@@ -28,20 +28,25 @@ O un solo archivo: `kimbao_full_0x0.bin` en `0x0`.
   ```
 * Si no la detecta: mantén pulsado **BOOT**, pulsa y suelta **RST** y suelta BOOT.
 
-### Opción B — compilar el proyecto (PlatformIO / Schematik)
-`firmware/` es un proyecto PlatformIO estándar (Arduino-ESP32 3.3 / ESP-IDF 5.5, como el
-tuyo de Schematik):
-```
-cd firmware
-pio run -t upload        # compila y sube
-```
-Para llevarlo a Schematik: crea un proyecto para la **LILYGO T-Display S3** e importa o pega
-`platformio.ini`, la carpeta `src/` y `data_embed/` (las animaciones van incrustadas).
-Las librerías se descargan de GitHub (LovyanGFX 1.3.1, NimBLE-Arduino 2.3.9 y ArduinoJson 7.4.3).
+### Opción B — Schematik (o cualquier editor de un solo archivo)
+`firmware_schematik/` contiene **todo el firmware en un único `src/main.cpp`** (solo texto, ~59 KB)
+más `platformio.ini`. No hay binarios: se copia exacto, byte a byte.
+Librerías: LovyanGFX 1.3.1, NimBLE-Arduino 2.3.9, ArduinoJson 7.4.3.
+
+### Opción C — PlatformIO en tu ordenador
+`firmware/` es el mismo código separado en módulos: `cd firmware && pio run -t upload`.
+
+### Animaciones: se instalan desde la app
+El firmware no lleva las animaciones dentro (así es solo texto). La **primera vez que conectas** la
+web app, instala automáticamente en la placa las animaciones originales de costura y ordenador
+(~320 KB comprimidos, sin pérdida) y la pantalla del armario. Tarda unos segundos y solo se hace
+una vez: quedan guardadas en la memoria de la placa y funcionan sin el móvil. Hasta entonces, esos
+modos muestran una ventana rosa con «Instala las animaciones desde la app».
+Puedes repetirlo en Bluetooth → «Reinstalar animaciones».
 
 ### Qué hace la placa al encender
 1. Pone a HIGH el pin 15 (alimentación de la pantalla con batería) y el brillo guardado.
-2. Muestra enseguida el armario, para que no haya pantalla negra, y recupera **el último modo**.
+2. Muestra enseguida una ventana rosa (nunca pantalla negra) y recupera **el último modo**.
 3. Se anuncia por Bluetooth como **KIMBAO.exe**. No usa Wi-Fi.
 
 Botones: **KEY (GPIO14)** cambia de modo y **BOOT (GPIO0)** cambia el brillo.
@@ -75,8 +80,8 @@ Lo que no he podido comprobar sin tu iPhone y tu placa: si beacio expone
 escritura con respuesta si la rápida no existe, y el tamaño de fragmento que le indica la placa.
 
 ## 4. Primer uso
-1. Enciende la LilyGO. Verás el armario.
-2. En la web: **Conectar** → KIMBAO.exe. El indicador se pone verde y muestra el voltaje.
+1. Enciende la LilyGO.
+2. En la web: **Conectar** → KIMBAO.exe. El indicador se pone verde y la app instala las animaciones (solo la primera vez).
 3. **Armario.exe** → cambia prendas → **Aplicar look**. Si «Actualizar la LilyGO en cada cambio» está
    activado, se envía solo tras cada cambio. Un look tarda ~1–3 s: unos 15–25 KB comprimidos.
 4. **Texto.exe** → escribe → **Enviar a mi LilyGO**.

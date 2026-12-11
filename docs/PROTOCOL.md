@@ -93,6 +93,11 @@ Nombre `[A-Za-z0-9_.-]{1,31}`, guardado en `/res/<nombre>`. Los `.kimg` se valid
 `wardrobe.kimg` es la pantalla del Armario compuesta en el móvil: por eso cualquier prenda
 nueva funciona sin cambiar el firmware.
 
+`anim_sewing.z` y `anim_computer.z` son los fotogramas únicos RGB565 de cada animación
+comprimidos con zlib (`webapp/anim/*/anim.z`). La placa comprueba que descomprimen exactamente
+al tamaño esperado antes de guardarlos, y los descomprime a PSRAM con el `tinfl` de la ROM.
+`GET_STATUS` informa en `resources` de qué recursos tiene instalados; la app instala los que falten al conectar.
+
 ## Formato KIMG v1
 
 ```

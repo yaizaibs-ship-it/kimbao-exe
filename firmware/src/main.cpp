@@ -11,12 +11,7 @@
 #include "store.h"
 #include "link.h"
 
-extern const uint8_t ANIM_COMPUTER_BIN[] asm("_binary_data_embed_anim_computer_bin_start");
-extern const uint8_t ANIM_COMPUTER_END[] asm("_binary_data_embed_anim_computer_bin_end");
-extern const uint8_t ANIM_SEWING_BIN[]   asm("_binary_data_embed_anim_sewing_bin_start");
-extern const uint8_t ANIM_SEWING_END[]   asm("_binary_data_embed_anim_sewing_bin_end");
-extern const uint8_t WARDROBE_DEF[]      asm("_binary_data_embed_wardrobe_default_kimg_start");
-extern const uint8_t WARDROBE_DEF_END[]  asm("_binary_data_embed_wardrobe_default_kimg_end");
+#include "miniz.h"   // descompresor zlib de la ROM del ESP32-S3
 
 static LGFX_TDisplayS3 lcd;
 static const size_t PIX = KB_SCREEN_W * KB_SCREEN_H;
@@ -36,18 +31,38 @@ static void present(bool force = false) {
 }
 
 // ---------- animaciones originales (fotogramas únicos copiados a PSRAM la primera vez) ----------
+// Las animaciones originales se instalan desde la web app (recurso anim_<id>.z, zlib) y se
+// descomprimen a PSRAM la primera vez que se muestran. Así el firmware es solo texto.
 struct Anim {
-  const KAnimMeta* meta; const uint8_t* src; size_t srcLen; uint16_t* frames = nullptr;
+  const KAnimMeta* meta; const char* file; uint16_t* frames = nullptr;
   uint8_t pos = 0; bool inBlink = false, afterBlink = false; uint32_t frameAt = 0, frameDur = 0, nextBlink = 0;
+  size_t bytes() const { return (size_t)meta->frames * PIX * 2; }
+  void unload() { if (frames) { free(frames); frames = nullptr; } }
   bool load() {
     if (frames) return true;
-    if (srcLen != (size_t)meta->frames * PIX * 2) return false;
-    frames = (uint16_t*)ps_malloc(srcLen); if (!frames) return false;
-    memcpy(frames, src, srcLen); return true;
+    std::vector<uint8_t> z; if (!Store::readResource(file, z)) return false;
+    frames = (uint16_t*)ps_malloc(bytes()); if (!frames) return false;
+    size_t n = tinfl_decompress_mem_to_mem(frames, bytes(), z.data(), z.size(), TINFL_FLAG_PARSE_ZLIB_HEADER);
+    if (n != bytes()) { unload(); return false; }
+    return true;
   }
   uint16_t* frame(uint8_t i) { return frames + (size_t)i * PIX; }
 };
-static Anim animComputer{&ANIM_COMPUTER_META, ANIM_COMPUTER_BIN, 0}, animSewing{&ANIM_SEWING_META, ANIM_SEWING_BIN, 0};
+static Anim animComputer{&ANIM_COMPUTER_META, "anim_computer.z"}, animSewing{&ANIM_SEWING_META, "anim_sewing.z"};
+
+// Pantalla propia (sin recursos): ventana XP rosa con un mensaje, con las fuentes pixel compartidas
+static void notice(const char* l1, const char* l2) {
+  const uint16_t pink = rgb565FromHex("#f9cce9"), title = rgb565FromHex("#d82b91"), hi = rgb565FromHex("#f06cb8"),
+                 border = rgb565FromHex("#e34a9f"), panel = rgb565FromHex("#fff0f8"), ink = rgb565FromHex("#81205d");
+  canvas.fill(pink);
+  canvas.rect(0, 0, KB_SCREEN_W, 16, title); canvas.rect(0, 0, KB_SCREEN_W, 2, hi);
+  drawString(canvas, "\xE2\x99\xA5 KIMBAO.exe", 0, 6, 4, 1, 0xFFFF);
+  canvas.rect(20, 40, 280, 100, border); canvas.rect(21, 41, 278, 98, panel);
+  drawString(canvas, l1, 0, (KB_SCREEN_W - stringWidth(l1, 0, 2)) / 2, 62, 2, ink);
+  drawString(canvas, l2, 0, (KB_SCREEN_W - stringWidth(l2, 0, 1)) / 2, 100, 1, ink);
+  drawString(canvas, "\xE2\x99\xA5 \xE2\x9C\xA6 \xE2\x98\x85 \xE2\x9C\xA6 \xE2\x99\xA5", 0, 124, 120, 1, border);
+  present();
+}
 
 static uint32_t randBlink() { auto& c = Store::cfg(); return 1000UL * c.blinkMin + random(0, 1000UL * (c.blinkMax - c.blinkMin) + 1); }
 static uint32_t scaled(uint32_t ms) { return max<uint32_t>(20, ms * 100 / Store::cfg().animSpeed); }
@@ -74,8 +89,9 @@ static bool wardrobeDirty = true;
 static void showWardrobe() {
   std::vector<uint8_t> img;
   bool ok = Store::readResource("wardrobe.kimg", img) && kimg_decode(img.data(), img.size(), fb, PIX);
-  if (!ok) kimg_decode(WARDROBE_DEF, WARDROBE_DEF_END - WARDROBE_DEF, fb, PIX);
-  present(); wardrobeDirty = false;
+  wardrobeDirty = false;
+  if (!ok) { notice("Mi armario", "Conecta la app y pulsa Aplicar look"); return; }
+  present();
 }
 
 // ---------- texto ----------
@@ -93,8 +109,8 @@ static void enter(uint8_t m, uint32_t now) {
   switch (m) {
     case MODE_WARDROBE: showWardrobe(); break;
     case MODE_TEXT: text.restart(); break;
-    case MODE_SEWING: if (animSewing.load()) animStart(animSewing, now); break;
-    case MODE_COMPUTER: if (animComputer.load()) animStart(animComputer, now); break;
+    case MODE_SEWING: if (animSewing.load()) animStart(animSewing, now); else notice("Costura", "Instala las animaciones desde la app"); break;
+    case MODE_COMPUTER: if (animComputer.load()) animStart(animComputer, now); else notice("Ordenador", "Instala las animaciones desde la app"); break;
   }
 }
 static uint8_t nextAuto(uint8_t from) {
@@ -113,8 +129,8 @@ static void modeTick(uint32_t now) {
   switch (active) {
     case MODE_WARDROBE: if (wardrobeDirty) showWardrobe(); break;
     case MODE_TEXT: { static uint32_t last = 0; if (now - last >= 33) { last = now; text.render(canvas, now); present(); } break; }
-    case MODE_SEWING: animTick(animSewing, now); break;
-    case MODE_COMPUTER: animTick(animComputer, now); break;
+    case MODE_SEWING: if (animSewing.frames) animTick(animSewing, now); break;
+    case MODE_COMPUTER: if (animComputer.frames) animTick(animComputer, now); break;
   }
 }
 
@@ -128,6 +144,8 @@ static String statusJson() {
   o["battery_mV"] = batteryMv(); o["uptime_s"] = millis() / 1000; o["mtu"] = Link::mtu();
   o["fsUsed"] = Store::fsUsed(); o["fsTotal"] = Store::fsTotal(); o["psramFree"] = ESP.getFreePsram();
   o["hasWardrobe"] = Store::hasResource("wardrobe.kimg");
+  JsonObject r = o["resources"].to<JsonObject>();
+  r["wardrobe.kimg"] = Store::hasResource("wardrobe.kimg"); r["anim_sewing.z"] = Store::hasResource("anim_sewing.z"); r["anim_computer.z"] = Store::hasResource("anim_computer.z");
   o["textItems"] = (int)(text.layouts.size());
   String s; serializeJson(d, s); return s;
 }
@@ -141,12 +159,20 @@ static void handle(InMessage& m) {
     else {
       size_t L = strlen(m.name); KimgInfo info;
       bool isKimg = L > 5 && strcmp(m.name + L - 5, ".kimg") == 0;
+      Anim* an = !strcmp(m.name, "anim_sewing.z") ? &animSewing : !strcmp(m.name, "anim_computer.z") ? &animComputer : nullptr;
+      if (an) {   // comprueba que el zlib descomprime exactamente al tamaño esperado antes de guardarlo
+        an->unload(); uint16_t* tmp = (uint16_t*)ps_malloc(an->bytes());
+        size_t n = tmp ? tinfl_decompress_mem_to_mem(tmp, an->bytes(), m.data, m.len, TINFL_FLAG_PARSE_ZLIB_HEADER) : 0;
+        if (tmp) free(tmp);
+        if (n != an->bytes()) { Link::finish(m, ST_BAD_ARGS, "{\"error\":\"animacion no valida\"}"); free(m.data); return; }
+      }
       if (isKimg && (!kimg_header(m.data, m.len, info) || info.w != KB_SCREEN_W || info.h != KB_SCREEN_H || !kimg_decode(m.data, m.len, fb, PIX))) {
         st = ST_BAD_ARGS; memcpy(fb, shown, PIX * 2);
       } else if (!Store::saveResource(m.name, m.data, m.len)) st = ST_FS_ERROR;
       else {
         if (isKimg) memcpy(fb, shown, PIX * 2);
         if (strcmp(m.name, "wardrobe.kimg") == 0) wardrobeDirty = true;
+        if (an && (active == MODE_SEWING || active == MODE_COMPUTER)) enter(active, millis());
         reply = String("{\"stored\":\"") + m.name + "\",\"bytes\":" + m.len + "}";
       }
     }
@@ -219,15 +245,13 @@ void setup() {
   pinMode(PIN_POWER_ON, OUTPUT); digitalWrite(PIN_POWER_ON, HIGH);   // alimentación de la pantalla con batería
   pinMode(PIN_BUTTON_1, INPUT_PULLUP); pinMode(PIN_BUTTON_2, INPUT_PULLUP);
   Serial.begin(115200);
-  animComputer.srcLen = ANIM_COMPUTER_END - ANIM_COMPUTER_BIN;
-  animSewing.srcLen = ANIM_SEWING_END - ANIM_SEWING_BIN;
   fb = (uint16_t*)ps_malloc(PIX * 2); shown = (uint16_t*)ps_malloc(PIX * 2);
   canvas = {fb, KB_SCREEN_W, KB_SCREEN_H};
   Store::begin();
   lcd.init(); lcd.setRotation(Store::cfg().rotation); lcd.setBrightness(Store::cfg().brightness);
   memset(shown, 0, PIX * 2);
-  // primera imagen: el armario (nunca pantalla negra entre arranque y modo)
-  kimg_decode(WARDROBE_DEF, WARDROBE_DEF_END - WARDROBE_DEF, fb, PIX); present(true);
+  // primera imagen inmediata (nunca pantalla negra entre arranque y modo)
+  notice("\xC2\xA1Hola!", "Cargando...");
   randomSeed(esp_random());
   reloadText();
   applyMode(millis());                     // último modo guardado
