@@ -139,7 +139,9 @@ document.getElementById('dock-connect').onclick = connectFlow;
 document.getElementById('dock-bt').onclick = () => openWindow('bluetooth');
 
 // ---------------- gestor de ventanas ----------------
+import {camera} from './camera.js';
 const APPS = {
+  camara:{title:'Cámara.exe',icon:'cam',w:410,make:el=>camera(el,app.link,()=>app.demo)},
   armario: { title: 'Armario.exe', icon: 'hanger', w: 720, make: el => new WardrobeApp(el) },
   texto: { title: 'Texto.exe', icon: 'text', w: 700, make: el => new TextApp(el) },
   cosiendo: { title: 'Cosiendo.exe', icon: 'sewing', w: 380, make: el => new AnimApp(el, 'SEWING') },
@@ -159,12 +161,29 @@ export function openWindow(id) {
     <div class="statusbar"><span class="sb-left">Listo</span><span class="sb-right">♥</span></div>`;
   const desk = document.getElementById('desktop');
   const w = Math.min(def.w, desk.clientWidth - 20);
-  el.style.width = w + 'px'; el.style.left = Math.max(8, Math.min(desk.clientWidth - w - 8, 120 + cascade * 28)) + 'px'; el.style.top = (12 + cascade * 26) + 'px';
+  el.style.width = w + 'px'; el.style.left = Math.max(8, Math.min(desk.clientWidth - w - 8, 120 + cascade * 28)) + 'px'; el.style.top = '6px';
   cascade = (cascade + 1) % 6;
   document.getElementById('windows').appendChild(el);
   const inst = def.make(el.querySelector('.win-body'), el);
   wins[id] = { el, inst };
-  el.querySelector('.mn').onclick = () => { el.classList.add('min'); renderTasks(); };
+  const pane=el.querySelector('.win-body');
+  if(id==='texto'){
+    const cols=pane.querySelector('.cols');
+    cols.before(...cols.children);cols.remove();
+    const first=pane.querySelector('fieldset');
+    const colors=document.createElement('fieldset');
+    colors.innerHTML='<legend>Colores</legend>';
+    colors.append(...Array.from(first.querySelectorAll('label')).filter(l=>l.querySelector('input[type=color]')));
+    first.after(colors);
+    groupControls(pane,[['Texto',':scope > fieldset:nth-of-type(1)'],['Color',':scope > fieldset:nth-of-type(2)'],['Animación',':scope > fieldset:nth-of-type(3)'],['Lista',':scope > fieldset:nth-of-type(n+4)']]);
+  }
+  if(id==='ajustes'||id==='bluetooth'){
+    const titles=id==='ajustes'?['Pantalla','Animación','Reposo','Bluetooth']:['LilyGO','Navegador','Registro','Demo'];
+    groupControls(pane,titles.map((title,i)=>[title,':scope > fieldset:nth-of-type('+(i+1)+')']));
+  }
+  if(id==='conversor')groupControls(pane,[['Imagen',':scope > label,:scope > p'],['Exportar',':scope > .row-btns']]);
+
+  el.querySelector('.mn').onclick = () => { el.classList.add('min'); if(id==='camara') inst.close(); renderTasks(); };
   el.querySelector('.mx').onclick = () => el.classList.toggle('max');
   el.querySelector('.x').onclick = () => closeWindow(id);
   el.addEventListener('pointerdown', () => focus(id));
@@ -182,6 +201,9 @@ function closeWindow(id) {
   if (!Object.keys(wins).length) document.body.classList.remove('has-window');
 }
 function focus(id) {
+  if(id!=='camara') wins.camara?.inst.close();
+  if(innerWidth<=760) for(const k in wins)wins[k].el.classList.toggle('min',k!==id);
+  document.body.classList.add('has-window');
   for (const k in wins) wins[k].el.classList.toggle('focused', k === id);
   wins[id].el.style.zIndex = ++zTop; renderTasks(id);
 }
@@ -204,14 +226,14 @@ function drag(win, handle) {
 }
 
 // ---------------- escritorio ----------------
-const DESK = [['armario', 'Armario.exe', 'hanger'], ['texto', 'Texto.exe', 'text'], ['cosiendo', 'Cosiendo.exe', 'sewing'], ['creative', 'Creative.exe', 'computer'], ['ajustes', 'Ajustes.exe', 'gear'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['conversor', 'Conversor.exe', 'disk']];
+const DESK = [['armario', 'Armario.exe', 'hanger'], ['texto', 'Texto.exe', 'text'], ['cosiendo', 'Cosiendo.exe', 'sewing'], ['creative', 'Creative.exe', 'computer'], ['camara','Cámara.exe','cam'], ['ajustes', 'Ajustes.exe', 'gear'], ['bluetooth', 'Bluetooth', 'bluetooth'], ['conversor', 'Conversor.exe', 'disk']];
 const iconsEl = document.getElementById('icons');
 for (const [id, label, ic] of DESK) {
   const b = document.createElement('button'); b.className = 'desk-icon';
   b.innerHTML = `${icon(ic, 3)}<span>${label}</span>`; b.onclick = () => openWindow(id);
   iconsEl.appendChild(b);
 }
-document.getElementById('start').onclick = () => { document.body.classList.remove('has-window'); for (const id in wins) wins[id].el.classList.add('min'); renderTasks(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+document.getElementById('start').onclick = () => { wins.camara?.inst.close();document.body.classList.remove('has-window'); for (const id in wins) wins[id].el.classList.add('min'); renderTasks(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); }, 1000);
 
 // ---------------- arranque ----------------
@@ -232,3 +254,17 @@ setInterval(() => { document.getElementById('clock').textContent = new Date().to
   if (app.link.autoReconnect && navigator.bluetooth?.getDevices) { try { await app.link.reconnect(); } catch { } }
   openWindow(matchMedia('(max-width: 760px)').matches ? 'armario' : 'armario');
 })();
+export function groupControls(body, groups){
+  const nav=document.createElement('div'); nav.className='compactNav';
+  const panes=groups.map(([name,selector])=>[name,[...body.querySelectorAll(selector)]]);
+  panes[0][1][0].before(nav);
+  for(const [name,nodes] of panes){
+    const btn=document.createElement('button');btn.className='xp-btn small';btn.textContent=name;
+    btn.onclick=()=>{
+      for(const [,rows] of panes) for(const row of rows)row.hidden=!nodes.includes(row);
+      for(const b of nav.children)b.classList.toggle('on',b===btn);
+      body.scrollTop=0;
+    };nav.append(btn);
+  }
+  nav.firstChild.click();
+}

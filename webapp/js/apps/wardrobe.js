@@ -1,3 +1,4 @@
+import {groupControls} from '../app.js';
 // Armario.exe — juego de vestir por capas. El catálogo sale de catalog/manifest.json:
 // añadir prendas = añadir PNG + entrada JSON (o importarlas aquí mismo con «Añadir prenda»).
 import { app, store, toast, onDevice, setMirrorWardrobe, setStatusbar, restartMirror } from '../app.js';
@@ -102,6 +103,7 @@ export class WardrobeApp {
     this.el.querySelectorAll('[data-a]').forEach(b => b.onclick = () => this.action(b.dataset.a));
     this.el.querySelector('.add-btn').onclick = () => this.addCustom();
     this.renderCatalog(); this.drawDoll(); this.renderLooks(); this.renderCustom();
+    groupControls(this.el,[['Vestir',':scope > .wardrobe,:scope > label,:scope > .row-btns'],['Mis looks',':scope > fieldset,:scope > details']]);
   }
 
   drawDoll() {

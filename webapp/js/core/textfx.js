@@ -14,7 +14,7 @@ export const DEFAULT_ITEM = { text: '¡Hola! ♥', fg: '#ffffff', bg: '#e8409c',
 export const MARGIN = 8;
 
 // velocidad 1..10 → magnitudes por efecto
-export const scrollPxS = L => 12 * L;
+export const scrollPxS = L => 15 * L;
 export const typeCps = L => 2 * L;
 export const lettersCps = L => 3 * L;
 export const blinkPeriod = L => Math.max(600, 3200 - 260 * L);
@@ -33,14 +33,16 @@ function clampItem(it) {
 export function layoutItem(raw) {
   const it = clampItem(raw);
   const cps = codepoints(it.text.replace(/\r/g, ''));
-  const f = it.font, s = it.size;
+  const f = it.font; let s=it.size=[0,1,2,4,8,14,20][it.size];
   if (it.effect === 'scroll') {
     const flat = cps.map(c => (c === 10 ? 32 : c));
     const tw = textWidth(f, flat, s);
     const passMs = Math.ceil((W + tw) * 1000 / scrollPxS(it.speed));
     return { it, scroll: true, cps: flat, tw, y: Math.floor((H - f.h * s) / 2), total: Math.max(it.dur, passMs) };
   }
-  const lines = wrap(f, cps, s, W - 2 * MARGIN);
+  let lines = wrap(f, cps, s, W - 2 * MARGIN);
+  while(s>1 && (lines.length*(f.h+2)-2)*s>H) lines=wrap(f,cps,--s,W-2*MARGIN);
+  it.size=s;
   const lineH = (f.h + 2) * s;
   const blockH = lines.length * lineH - 2 * s;
   const y0 = Math.floor((H - blockH) / 2);

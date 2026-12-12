@@ -13,7 +13,9 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('kimbao.lite.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('kimbao.lite.' + k, JSON.stringify(v)); } catch { } },
 };
+import {camera} from './camera.js';
 const link = new KimbaoLink();
+const camPanel=camera(document.getElementById('camara'),link);
 link.fastWrites = false;          // escritura con confirmación: la que funciona bien en iPhone + beacio
 link.autoReconnect = true;
 $('ver').textContent = VERSION;
@@ -77,7 +79,8 @@ async function send(label, fn) {
 // ---------- pestañas ----------
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('main > .panel:not(.extra)').forEach(p => p.hidden = p.id !== b.dataset.tab);
+  if(b.dataset.tab!=='camara')camPanel.close();
+  document.querySelectorAll('main > .panel').forEach(p => p.hidden = p.id !== b.dataset.tab);
 });
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => send(b.textContent, () => link.command({ cmd: 'SET_MODE', mode: b.dataset.mode })));
 $('color').onchange = e => send('Color de pantalla', () => link.command({ cmd: 'SET_SETTINGS', settings: { colorMode: +e.target.value } }));
@@ -144,10 +147,10 @@ function loadPickersText() {
 const ICONS = ['♥', '★', '✦', '✿', '🎀', '♪', '☺', '☾'];
 for (const c of ICONS) { const b = document.createElement('button'); b.className = 'btn'; b.textContent = c; b.onclick = () => { $('ttext').value += c; textChanged(); }; document.querySelector('.icons').appendChild(b); }
 const tfb = new FB(); const tctx = $('tprev').getContext('2d'); const timg = tctx.createImageData(W, H); let player;
-function textItem() { return { text: $('ttext').value, fg: $('tfg').value, bg: $('tbg').value, font: 'clasica', size: +$('tsize').value, effect: $('tfx').value, speed: 5, dur: 5000 }; }
+function textItem() { return { text: $('ttext').value, fg: $('tfg').value, bg: $('tbg').value, font: 'clasica', size: +$('tsize').value, effect: $('tfx').value, speed: +$('tspeed').value, dur: 5000 }; }
 function textChanged() { player = new TextPlayer({ loop: true, items: [textItem()] }); store.set('text', textItem()); }
-['ttext', 'tfg', 'tbg', 'tfx', 'tsize'].forEach(id => $(id).addEventListener('input', textChanged));
-const saved = store.get('text', null); if (saved) { $('ttext').value = saved.text; $('tfg').value = saved.fg; $('tbg').value = saved.bg; $('tfx').value = saved.effect; $('tsize').value = saved.size; }
+['ttext', 'tfg', 'tbg', 'tfx', 'tsize', 'tspeed'].forEach(id => $(id).addEventListener('input', textChanged));
+const saved = store.get('text', null); if (saved) { $('ttext').value = saved.text; $('tfg').value = saved.fg; $('tbg').value = saved.bg; $('tfx').value = saved.effect; $('tsize').value = saved.size; $('tspeed').value=saved.speed||5; }
 textChanged();
 (function loop(now) { if (!$('texto').hidden) { player.render(tfb, now); tctx.putImageData(tfb.toImageData(timg), 0, 0); } requestAnimationFrame(loop); })(performance.now());
 $('tsend').onclick = () => send('Texto en la LilyGO', () => link.command({ cmd: 'SET_TEXT', playlist: { loop: true, items: [textItem()] }, show: true }));

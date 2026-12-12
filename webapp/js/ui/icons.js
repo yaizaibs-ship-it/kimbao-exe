@@ -1,6 +1,7 @@
 // Iconos pixel art dibujados como SVG de rectángulos (nítidos a cualquier tamaño, sin suavizado).
 const PAL = { k: '#5a1040', p: '#ff8cc6', P: '#e0218a', w: '#ffffff', l: '#c9a0ff', L: '#9b6ee8', y: '#ffd84a', Y: '#e0a800', b: '#6aa0ff', B: '#3d63c9', g: '#d9c3d2', G: '#9e8496', r: '#ff5a8a', s: '#ffe0ef', c: '#8fe3ff', n: '#b07a4a' };
 const ICONS = {
+  cam: ['............','...kkkkk....','..kpppppk...','.kkkkkkkkkk.','kwwpppppppyk','kpppkkkkpppk','kppkwwcckppk','kppkwbbckppk','kpppkkkkpppk','kPPPPPPPPPPk','.kkkkkkkkkk.','............'],
   heart: [
     '............', '..kk....kk..', '.kPPk..kppk.', 'kPwPPkkPPPPk', 'kPPPPPPPPPPk', 'kPPPPPPPPPPk',
     '.kPPPPPPPPk.', '..kPPPPPPk..', '...kPPPPk...', '....kPPk....', '.....kk.....', '............'],

@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>KIMBAO.exe</title>
 <link rel="stylesheet" href="css/lite.css">
+<link rel="stylesheet" href="css/compact.css">
 </head>
 <body>
 <main class="win">
@@ -28,7 +29,8 @@
     <button data-tab="ordenador">Ordenador</button>
     <button data-tab="texto">Texto</button>
     <button data-tab="foto">Foto</button>
-  </nav>
+  <button data-tab="camara">Cámara</button><button data-tab="extra">Ajustes</button></nav>
+<section id="camara" class="panel" hidden></section>
 
   <section id="armario" class="panel">
     <div class="doll"><canvas id="doll" width="96" height="144"></canvas></div>
@@ -57,7 +59,8 @@
     <label class="row"><span>Animación</span><select id="tfx">
       <option value="scroll">Desplazamiento</option><option value="static">Estático</option>
       <option value="typewriter">Máquina de escribir</option><option value="blink">Parpadeo suave</option></select></label>
-    <label class="row"><span>Tamaño</span><input type="range" id="tsize" min="1" max="5" value="3"></label>
+    <label class="row"><span>Tamaño</span><input type="range" id="tsize" min="1" max="6" value="3"></label>
+    <label class="row"><span>Velocidad</span><input type="range" id="tspeed" min="1" max="10" value="5"></label>
     <button id="tsend" class="btn primary">Mostrar texto</button>
   </section>
 
@@ -69,7 +72,7 @@
     <button id="fsend" class="btn primary" disabled>Subir y mostrar foto</button>
   </section>
 
-  <section class="panel extra">
+  <section id="extra" class="panel extra" hidden>
     <label class="row"><span>Brillo</span><input type="range" id="bright" min="10" max="255" value="200"></label>
     <label class="row"><span>Color de pantalla</span><select id="color">
       <option value="0">Estándar</option><option value="1">LilyGO completo</option><option value="2">Solo gamma LilyGO</option></select></label>
