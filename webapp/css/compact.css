@@ -24,13 +24,8 @@ main.win .row span{min-width:44px}
 .win-body{min-height:0;overscroll-behavior:contain}
 .win-body fieldset,.cols>*{min-width:0}
 #icons{max-height:100%;grid-auto-flow:column;grid-template-rows:repeat(4,1fr);grid-auto-columns:92px;gap:0;padding:5px}
-.compactNav,.camopts{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:7px 0}
-.cam{display:grid;gap:8px;text-align:center;max-width:100%;font-size:13px}
-.cam canvas{background:#281827;width:100%;max-height:32dvh;object-fit:contain;aspect-ratio:32/17;border:4px solid #281827;border-radius:6px}
-.cam button{font:inherit;color:#681542;border:1px solid #b8136f;border-radius:4px;background:linear-gradient(white,#ffd6ec);min-height:36px}
-.cam button:disabled{opacity:.5}
-.camkeys{display:grid;gap:6px;grid-template-columns:1fr 1fr}
-.camkeys button:last-child,.compactNav button.on{background:linear-gradient(#fb68b8,#c70d74);color:white}
+.compactNav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:7px 0}
+.compactNav button.on{background:linear-gradient(#fb68b8,#c70d74);color:white}
 @media(max-width:760px){
  #icons,body.has-window #icons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,1fr);grid-auto-flow:row;gap:6px}
  #desktop:has(.win:not(.min)) #icons{display:none}
@@ -72,7 +67,6 @@ main.win .row span{min-width:44px}
 }
 @media(max-height:480px){
  #dock{display:none} #desktop #icons{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr)}
- .cam{grid-template-columns:1fr 1fr;gap:4px}.cam canvas{grid-row:span 4;max-height:55dvh}
 }
 .compactNav{gap:4px}
 .compactNav button{padding:4px 6px}
@@ -83,7 +77,6 @@ main.win .row span{min-width:44px}
 .win-body .kv{overflow-wrap:anywhere}
 @media(max-height:700px){
  #desktop .win-body:has(.tprev) .preview-wrap canvas{max-height:10dvh}
- .cam canvas{max-height:25dvh}
  .win-body fieldset{margin-block:3px;padding:4px}
  .compactNav{margin-block:3px}
  .win-body .row{margin-block:3px}

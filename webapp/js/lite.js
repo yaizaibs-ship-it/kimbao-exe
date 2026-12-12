@@ -13,9 +13,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('kimbao.lite.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem('kimbao.lite.' + k, JSON.stringify(v)); } catch { } },
 };
-import {camera} from './camera.js';
 const link = new KimbaoLink();
-const camPanel=camera(document.getElementById('camara'),link);
 link.fastWrites = false;          // escritura con confirmación: la que funciona bien en iPhone + beacio
 link.autoReconnect = true;
 $('ver').textContent = VERSION;
@@ -62,6 +60,8 @@ $('connect').onclick = async () => {
   try { await link.connect(); } catch (e) { if (e.name !== 'NotFoundError') { toast(e.message); log(e.message, 'err'); } renderStatus(); }
 };
 
+$('poweroff').onclick = () => { if (confirm('¿Apagar la LilyGO? Para encenderla, pulsa el mismo botón que usas para apagarla.')) send('Apagando la LilyGO', () => link.command({ cmd: 'POWER_OFF' })); };
+
 // Envía algo a la placa; un envío cada vez
 let busy = false;
 async function send(label, fn) {
@@ -79,7 +79,6 @@ async function send(label, fn) {
 // ---------- pestañas ----------
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  if(b.dataset.tab!=='camara')camPanel.close();
   document.querySelectorAll('main > .panel').forEach(p => p.hidden = p.id !== b.dataset.tab);
 });
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => send(b.textContent, () => link.command({ cmd: 'SET_MODE', mode: b.dataset.mode })));

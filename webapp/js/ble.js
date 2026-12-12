@@ -205,9 +205,6 @@ export class KimbaoLink extends EventTarget {
     this._log(`${obj.cmd} → ${ok ? 'OK' : STATUS_TEXT[r.status]} (${Math.round(performance.now() - t0)} ms)`, ok ? 'ok' : 'err');
     return r;
   }
-  cameraFrame(bytes) {
-    return this._message(PROTO.kinds.RESOURCE,'cam565',bytes);
-  }
   async upload(name, bytes, onProgress) {
     const t0 = performance.now();
     const emit = p => { onProgress?.(p); this.dispatchEvent(new CustomEvent('transfer', { detail: { name, p } })); };
