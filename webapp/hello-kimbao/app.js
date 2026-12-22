@@ -38,7 +38,11 @@ const queue = fn => { const p = chain.then(fn); chain = p.catch(() => {}); retur
 const limit = (p, ms, what = 'La LilyGO no responde.') => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(what)), ms))]).finally(() => clearTimeout(t)); };
 function status(kind, text) { $('status').className = kind; $('status').lastChild.textContent = text; }
 function fail(text) { $('error').hidden = !text; $('error').textContent = text || ''; }
-const OLD = 'La placa lleva el firmware antiguo. Instala el nuevo desde Schematik para usar cámara, foto y texto.';
+const REASONS = {
+  missing: 'El móvil no encuentra la cámara, la foto ni el texto en la placa. Si ya has instalado el firmware nuevo, apaga y enciende el Bluetooth del móvil, recarga esta página y vuelve a conectar.',
+  memory: 'La placa no tiene memoria libre para la cámara, la foto y el texto. Activa la PSRAM en el proyecto de Schematik y vuelve a instalarlo.',
+};
+let OLD = REASONS.missing, mute = false;
 
 function refresh() {
   const on = !!care;
@@ -93,6 +97,7 @@ async function post(op, bytes, ms) {
     p.set([op, id, off & 255, off >> 8 & 255, off >> 16, total & 255, total >> 8 & 255, total >> 16]); p.set(part, HEAD);
     await queue(() => { if (!data) throw new Error('Se ha perdido la conexión.'); return limit(quick ? data.writeValueWithoutResponse(p) : data.writeValueWithResponse ? data.writeValueWithResponse(p) : data.writeValue(p), 6000); });
   }
+  if (mute) acks.get(id)?.(true);
   return { done };
 }
 async function deliver(op, bytes) {               // foto y texto: se reintenta hasta confirmarlo
@@ -112,16 +117,17 @@ async function open() {
   const server = await limit(device.gatt.connect(), 15000);
   const svc = await limit(server.getPrimaryService(SVC), 10000);
   const c = await limit(svc.getCharacteristic(CARE), 10000);
-  let d = null, n = null;
+  let d = null, n = null, quiet = false; OLD = REASONS.missing;
   try {
     d = await limit(svc.getCharacteristic(DATA), 6000); n = await limit(svc.getCharacteristic(INFO), 6000);
     n.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (v?.byteLength === 4 && v.getUint8(0) < 4) acks.get(v.getUint8(1))?.(v.getUint8(2) === 0); });
-    await limit(n.startNotifications(), 6000);
-  } catch (e) { console.warn('Firmware sin cámara, foto ni texto', e); d = n = null; }
+    // Sin avisos de la placa también se puede enviar: vale la confirmación de cada paquete.
+    try { await limit(n.startNotifications(), 6000); } catch (e) { console.warn('Sin avisos', e); quiet = true; }
+  } catch (e) { console.warn('Sin cámara, foto ni texto', e); d = n = null; }
   if (s !== session) return;
-  care = c; data = d; info = n; fast = true;
+  care = c; data = d; info = n; mute = quiet; fast = !quiet;
   await readCare(); if (info) await readInfo();
-  if (data && !cap) data = null;
+  if (data && !cap) { data = null; OLD = REASONS.memory; }
   status('on', 'Conectada'); fail(data || tab === 'care' ? '' : OLD); refresh(); poll(s);
 }
 function closed() {
