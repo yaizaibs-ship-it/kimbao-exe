@@ -42,7 +42,7 @@ const REASONS = {
   missing: 'El móvil no encuentra la cámara, la foto ni el texto en la placa. Si ya has instalado el firmware nuevo, apaga y enciende el Bluetooth del móvil, recarga esta página y vuelve a conectar.',
   memory: 'La placa no tiene memoria libre para la cámara, la foto y el texto. Activa la PSRAM en el proyecto de Schematik y vuelve a instalarlo.',
 };
-const BEFORE = 'La placa lleva la versión 1, sin las animaciones de fiesta, caricia y dormir. Vuelve a pulsar Deploy en Schematik y, cuando termine, desconecta y conecta la placa.';
+const BEFORE = 'La placa no lleva la última versión (la 3), así que alguna animación puede no salir. Instálala desde Schematik y, al terminar, desconecta y conecta la placa.';
 let OLD = REASONS.missing, mute = false;
 
 function refresh() {
@@ -130,7 +130,7 @@ async function open() {
   care = c; data = d; info = n; mute = quiet; fast = !quiet;
   await readCare(); if (info) await readInfo();
   if (data && !cap) { data = null; OLD = REASONS.memory; }
-  status('on', 'Conectada'); fail(info && version < 2 ? BEFORE : data || tab === 'care' ? '' : OLD); refresh(); poll(s);
+  status('on', 'Conectada'); fail(info && version < 3 ? BEFORE : data || tab === 'care' ? '' : OLD); refresh(); poll(s);
 }
 function closed() {
   if (!care) return;
