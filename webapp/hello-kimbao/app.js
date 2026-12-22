@@ -4,7 +4,7 @@ import { getFont, codepoints, glyph, textWidth, drawGlyph, wrap, rgb565, FB } fr
 const NAME = 'Hello-Kimbao', U = n => `12345678-1234-1234-1234-123456789ab${n}`;
 const SVC = U('c'), CARE = U('d'), DATA = U('e'), INFO = U('f');
 const BRIDGE = 'https://cdn.beacio.com/@beacio/core@2.1.0/dist/auto.mjs';
-const OP = { PET: 0, FRAME: 1, PHOTO: 2, TEXT: 3 };
+const OP = { PET: 0, FRAME: 1, PHOTO: 2, TEXT: 3, OFF: 4 };
 const W = 320, H = 170, HEAD = 8;
 const $ = id => document.getElementById(id);
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
@@ -42,7 +42,7 @@ const REASONS = {
   missing: 'El móvil no encuentra la cámara, la foto ni el texto en la placa. Si ya has instalado el firmware nuevo, apaga y enciende el Bluetooth del móvil, recarga esta página y vuelve a conectar.',
   memory: 'La placa no tiene memoria libre para la cámara, la foto y el texto. Activa la PSRAM en el proyecto de Schematik y vuelve a instalarlo.',
 };
-const BEFORE = 'La placa no lleva la última versión (la 3), así que alguna animación puede no salir. Instálala desde Schematik y, al terminar, desconecta y conecta la placa.';
+const BEFORE = 'La placa no lleva la última versión (la 4). Instálala desde Schematik para tener todas las animaciones y el botón de apagar.';
 let OLD = REASONS.missing, mute = false;
 
 function refresh() {
@@ -65,7 +65,7 @@ const readCare = () => queue(async () => { if (care) show(text8(await limit(care
 const readInfo = () => queue(async () => {
   if (!info) return;
   const v = text8(await limit(info.readValue(), 6000)).replace(/\0/g, '').split(',').map(Number);
-  version = v[0]; $('fw').textContent = `Versión ${version} instalada en la placa.`; $('fw').hidden = false;
+  version = v[0]; $('fw').textContent = `Versión ${version} instalada en la placa.`; $('fw').hidden = false; $('off').hidden = version < 4 || !care;
   setMode(v[1]); if (v[2] >= 23) mtu = v[2]; cap = v[3] || 0;
 });
 function setMode(m) { $('home').hidden = !m || !care; }
@@ -122,7 +122,7 @@ async function open() {
   let d = null, n = null, quiet = false; OLD = REASONS.missing;
   try {
     d = await limit(svc.getCharacteristic(DATA), 6000); n = await limit(svc.getCharacteristic(INFO), 6000);
-    n.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (v?.byteLength === 4 && v.getUint8(0) < 4) acks.get(v.getUint8(1))?.(v.getUint8(2) === 0); });
+    n.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; if (v?.byteLength === 4 && v.getUint8(0) <= OP.OFF) acks.get(v.getUint8(1))?.(v.getUint8(2) === 0); });
     // Sin avisos de la placa también se puede enviar: vale la confirmación de cada paquete.
     try { await limit(n.startNotifications(), 6000); } catch (e) { console.warn('Sin avisos', e); quiet = true; }
   } catch (e) { console.warn('Sin cámara, foto ni texto', e); d = n = null; }
@@ -130,11 +130,11 @@ async function open() {
   care = c; data = d; info = n; mute = quiet; fast = !quiet;
   await readCare(); if (info) await readInfo();
   if (data && !cap) { data = null; OLD = REASONS.memory; }
-  status('on', 'Conectada'); fail(info && version < 3 ? BEFORE : data || tab === 'care' ? '' : OLD); refresh(); poll(s);
+  status('on', 'Conectada'); fail(info && version < 4 ? BEFORE : data || tab === 'care' ? '' : OLD); refresh(); poll(s);
 }
 function closed() {
   if (!care) return;
-  care = data = info = null; $('fw').hidden = true; session++; clearTimeout(timer); [...acks.values()].forEach(f => f(false));
+  care = data = info = null; $('fw').hidden = $('off').hidden = true; session++; clearTimeout(timer); [...acks.values()].forEach(f => f(false));
   setMode(0); refresh(); draw($('mood'), 'off');
   if (want) retry(1); else { status('', 'Sin conectar'); $('say').textContent = 'Hasta luego.'; }
 }
@@ -162,6 +162,16 @@ $('connect').onclick = async () => {
   } finally { $('connect').disabled = false; }
 };
 $('bye').onclick = () => { want = false; stopCam(false); try { device.gatt.disconnect(); } catch { } closed(); };
+$('off').onclick = async () => {
+  if (!confirm('¿Apagar la LilyGO? Para encenderla, pulsa el botón con el que le das de comer.')) return;
+  fail(''); $('off').disabled = true;
+  try {
+    stopCam(false); await sleepMs(150); await deliver(OP.OFF, new Uint8Array(0));
+    want = false; try { device.gatt.disconnect(); } catch { } closed();
+    status('', 'Apagada'); $('say').textContent = 'Buenas noches. Para encenderla, pulsa el botón de la LilyGO.'; draw($('mood'), 'moon');
+  } catch (e) { fail('No se ha podido apagar. ' + e.message); }
+  finally { $('off').disabled = false; }
+};
 $('home').onclick = async () => { try { await deliver(OP.PET, new Uint8Array(0)); setMode(0); } catch (e) { fail(e.message); } };
 
 // ------------------------------------------------------------ pestañas
