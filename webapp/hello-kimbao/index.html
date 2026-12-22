@@ -44,6 +44,27 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #1c
 .quiet{min-height:44px;font-size:16px;box-shadow:none;background:transparent;border-width:2px}
 #sleep{grid-column:1/-1}
 #error{margin:0;padding:12px 14px;border-color:#a3260b;box-shadow:none;background:#fff4ec}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:3px solid var(--ink);background:var(--ink);column-gap:3px}
+.tabs button{border:0;box-shadow:none;min-height:46px;font-size:17px;padding:6px 2px;background:#fff}
+.tabs button:active:not(:disabled){transform:none}
+.tabs button[aria-selected=true]{background:var(--hot);color:#fff}
+.panel{display:grid;gap:14px}
+.lcd{padding:8px;background:var(--ink);box-shadow:none;line-height:0}
+.lcd canvas{width:100%;aspect-ratio:320/170;display:block;background:#2b0a1e;touch-action:none}
+.form{padding:14px;display:grid;gap:14px}
+.field{display:grid;gap:6px;font-weight:600;font-size:15px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.seg button{min-height:46px;font-size:17px;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+textarea{width:100%;min-height:84px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:0;padding:10px;resize:vertical}
+textarea:focus-visible,input:focus-visible{outline:3px solid #1c5fd0;outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--hot);height:28px;margin:0}
+input[type=color]{width:100%;height:44px;border:2px solid var(--ink);padding:3px;background:#fff;border-radius:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.note{margin:0;font-size:14px}
+label.pick{display:flex;align-items:center;justify-content:center;font:600 19px Pixelify,system-ui,sans-serif;min-height:56px;background:#fff;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);cursor:pointer}
+label.pick:focus-within{outline:3px solid #1c5fd0;outline-offset:3px}
+.vh{position:absolute;width:1px;height:1px;opacity:0}
 details{padding:12px 14px;box-shadow:none}
 summary{cursor:pointer;font-weight:600}
 ol{padding-left:20px;margin:10px 0 0}li{margin:6px 0}a{color:var(--deep)}
@@ -52,11 +73,55 @@ ol{padding-left:20px;margin:10px 0 0}li{margin:6px 0}a{color:var(--deep)}
 <body>
 <main>
   <header><h1>Hello Kimbao</h1><div id="status" role="status"><i></i><span>Sin conectar</span></div></header>
-  <section class="box screen"><canvas id="mood" width="12" height="12" aria-hidden="true"></canvas><p class="say" id="say" aria-live="polite">Enciende la LilyGO y pulsa Conectar.</p></section>
   <button class="main" id="connect">Conectar por Bluetooth</button>
   <p id="error" class="box" role="alert" hidden></p>
-  <section class="box meters" id="meters" aria-label="Estado"></section>
-  <section class="acts" id="acts" aria-label="Cuidados"></section>
+  <nav class="tabs" role="tablist" aria-label="Funciones">
+    <button role="tab" id="t-care" aria-controls="care" aria-selected="true">Cuidar</button>
+    <button role="tab" id="t-cam" aria-controls="cam" aria-selected="false">Cámara</button>
+    <button role="tab" id="t-photo" aria-controls="photo" aria-selected="false">Foto</button>
+    <button role="tab" id="t-text" aria-controls="text" aria-selected="false">Texto</button>
+  </nav>
+
+  <section class="panel" id="care" role="tabpanel" aria-labelledby="t-care">
+    <div class="box screen"><canvas id="mood" width="12" height="12" aria-hidden="true"></canvas><p class="say" id="say" aria-live="polite">Enciende la LilyGO y pulsa Conectar.</p></div>
+    <button id="home" hidden>Volver al jardín</button>
+    <div class="box meters" id="meters" aria-label="Estado"></div>
+    <div class="acts" id="acts" aria-label="Cuidados"></div>
+  </section>
+
+  <div class="box lcd" id="lcd" hidden><canvas id="view" width="320" height="170" aria-label="Lo que se verá en la LilyGO"></canvas></div>
+
+  <section class="panel" id="cam" role="tabpanel" aria-labelledby="t-cam" hidden>
+    <button class="main" id="camgo">Encender cámara</button>
+    <div class="box form">
+      <div class="field">Prioridad<div class="seg" id="prio"><button data-v="fluid" aria-pressed="true">Fluidez</button><button data-v="sharp" aria-pressed="false">Nitidez</button></div></div>
+      <button class="quiet" id="flip">Cambiar a la cámara trasera</button>
+      <p class="note" id="caminfo">La imagen llega en directo a la LilyGO mientras esta página esté abierta.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="photo" role="tabpanel" aria-labelledby="t-photo" hidden>
+    <label class="pick"><input class="vh" type="file" id="file" accept="image/*">Elegir foto</label>
+    <div class="box form" id="photoform" hidden>
+      <div class="field">Encuadre<div class="seg" id="fit"><button data-v="fill" aria-pressed="true">Llenar</button><button data-v="whole" aria-pressed="false">Foto entera</button></div></div>
+      <label class="field">Zoom<input type="range" id="zoom" min="1" max="4" step="0.05" value="1"></label>
+      <p class="note">Arrastra la foto para moverla.</p>
+    </div>
+    <button class="main" id="photogo" disabled>Mostrar foto en la LilyGO</button>
+  </section>
+
+  <section class="panel" id="text" role="tabpanel" aria-labelledby="t-text" hidden>
+    <div class="box form">
+      <label class="field">Texto<textarea id="msg" maxlength="300">¡Hola, Kimbao! ♥</textarea></label>
+      <div class="field">Cómo aparece<div class="seg" id="effect"><button data-v="loop" aria-pressed="true">En bucle</button><button data-v="full" aria-pressed="false">Completo</button></div></div>
+      <div class="field">Letra<div class="seg" id="font"><button data-v="1" aria-pressed="true">Gruesa</button><button data-v="0" aria-pressed="false">Fina</button></div></div>
+      <div class="two" id="looponly"><label class="field">Tamaño<input type="range" id="size" min="3" max="20" value="12"></label><label class="field">Velocidad<input type="range" id="speed" min="20" max="250" step="10" value="110"></label></div>
+      <div class="two"><label class="field">Color del texto<input type="color" id="fg" value="#ffffff"></label><label class="field">Color del fondo<input type="color" id="bg" value="#d81b72"></label></div>
+      <p class="note" id="textnote" hidden></p>
+    </div>
+    <button class="main" id="textgo">Mostrar texto en la LilyGO</button>
+  </section>
+
   <button class="quiet" id="bye" hidden>Desconectar</button>
   <details class="box" id="help"><summary>Cómo conectar</summary>
     <ol>
@@ -64,96 +129,10 @@ ol{padding-left:20px;margin:10px 0 0}li{margin:6px 0}a{color:var(--deep)}
       <li><b>Android, Mac o Windows:</b> abre esta página en Chrome o Edge. No necesitas Beacio.</li>
       <li>Enciende la LilyGO T-Display-S3 con el firmware de Hello Kimbao, pulsa Conectar y elige <b>Hello-Kimbao</b>.</li>
       <li>Solo se puede conectar un móvil a la vez. Si no aparece, desconéctala del otro.</li>
+      <li>La foto y el texto se quedan guardados en la placa. Para volver al jardín, pulsa el botón de la LilyGO o cualquier cuidado.</li>
     </ol>
   </details>
 </main>
-<script type="module">
-// Protocolo: escribir feed|pet|play|wash|sleep; leer "food,joy,energy,clean,sleeping,mood".
-const NAME='Hello-Kimbao', SVC='12345678-1234-1234-1234-123456789abc', CHR='12345678-1234-1234-1234-123456789abd';
-const BRIDGE='https://cdn.beacio.com/@beacio/core@2.1.0/dist/auto.mjs';
-const $=id=>document.getElementById(id);
-const PAL={r:'#d81b72',d:'#9c0f50',w:'#ffffff',g:'#1f8a57',y:'#ffd84d',b:'#5fb4e8',i:'#4a1033',p:'#ff9cc6'};
-const ART={
- heart:['............','..rr....rr..','.rwrr..rrrr.','rwrrrrrrrrrr','rrrrrrrrrrrr','rrrrrrrrrrrr','.rrrrrrrrrr.','..rrrrrrrr..','...rrrrrr...','....rrrr....','.....rr.....','............'],
- berry:['.....gg.....','...gggggg...','..gg.gg.gg..','..rrrrrrrr..','.rryrrrryrr.','.rrrrrrrrrr.','.rrrryrrrrr.','..rrrrrryr..','..rryrrrrr..','...rrrrrr...','....rrrr....','.....rr.....'],
- star:['.....yy.....','.....yy.....','....yyyy....','....yyyy....','yyyyyyyyyyyy','.yyyyyyyyyy.','..yyyyyyyy..','..yyyyyyyy..','..yyyyyyyy..','.yyyy..yyyy.','.yyy....yyy.','.y........y.'],
- bubble:['....bbbb....','..bb....bb..','.b..ww....b.','.b.w......b.','b..w.......b','b..........b','b..........b','b..........b','.b......w.b.','.b.....w..b.','..bb....bb..','....bbbb....'],
- moon:['....iiii....','..iiii......','.iiii.......','.iii........','iiii........','iiii........','iiii........','iiiii......i','.iiiii...ii.','.iiiiiiiiii.','..iiiiiiii..','....iiii....'],
- sun:['.....yy.....','.y...yy...y.','..y......y..','....yyyy....','...yyyyyy...','yy.yyyyyy.yy','yy.yyyyyy.yy','...yyyyyy...','....yyyy....','..y......y..','.y...yy...y.','.....yy.....'],
- off:['............','..pp....pp..','.p..p..p..p.','p....pp....p','p..........p','p..........p','.p........p.','..p......p..','...p....p...','....p..p....','.....pp.....','............']};
-function draw(c,n){const x=c.getContext('2d');x.clearRect(0,0,12,12);ART[n].forEach((r,j)=>[...r].forEach((k,i)=>{if(k!=='.'){x.fillStyle=PAL[k];x.fillRect(i,j,1,1)}}))}
-// mood 0..8, en el mismo orden que el firmware
-const MOODS=[['heart','Kimbao está en su jardín.'],['berry','¡Qué rica la fresa!'],['heart','Le encantan tus mimos.'],['star','¡A jugar!'],['bubble','Baño de burbujas.'],['moon','Zzz… Está recuperando energía.'],['sun','¡Buenos días!'],['moon','Está muy cansada para jugar. Ponla a dormir.'],['berry','Está llena, no quiere más.']];
-const METERS=[['food','Comida'],['joy','Alegría'],['energy','Energía'],['clean','Higiene']];
-const ACTS=[['feed','Dar de comer','berry'],['pet','Acariciar','heart'],['play','Jugar','star'],['wash','Bañar','bubble'],['sleep','Dormir','moon']];
-
-for(const [id,label] of METERS){const d=document.createElement('div');d.className='meter';d.innerHTML=`<b>${label}</b><div class="bar" id="${id}" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="100">${'<i></i>'.repeat(10)}</div><output>–</output>`;$('meters').append(d)}
-for(const [id,label,art] of ACTS){const b=document.createElement('button');b.id=id;b.disabled=true;b.innerHTML='<canvas width="12" height="12" aria-hidden="true"></canvas><span></span>';b.lastChild.textContent=label;draw(b.firstChild,art);b.onclick=()=>act(id);$('acts').append(b)}
-draw($('mood'),'off');
-
-let device=null, chr=null, sleeping=false, timer=0, want=false, session=0, chain=Promise.resolve();
-// Una sola operación Bluetooth a la vez
-const queue=fn=>{const p=chain.then(fn);chain=p.catch(()=>{});return p};
-const limit=(p,ms)=>{let t;return Promise.race([p,new Promise((_,no)=>t=setTimeout(()=>no(new Error('La LilyGO no responde.')),ms))]).finally(()=>clearTimeout(t))};
-function status(kind,text){$('status').className=kind;$('status').lastChild.textContent=text}
-function fail(text){$('error').hidden=!text;$('error').textContent=text||''}
-function ui(on){for(const [id] of ACTS)$(id).disabled=!on;$('connect').hidden=on;$('bye').hidden=!on}
-function show(text){
-  const v=text.replace(/\0/g,'').trim().split(',').map(Number);
-  if(v.length!==6||v.some(n=>!Number.isInteger(n)))throw new Error('La placa ha respondido algo que no entiendo. ¿Lleva el firmware de Hello Kimbao?');
-  METERS.forEach(([id],k)=>{const b=$(id);b.classList.toggle('low',v[k]<25);b.setAttribute('aria-valuenow',v[k]);[...b.children].forEach((s,i)=>s.classList.toggle('f',v[k]>i*10));b.nextElementSibling.textContent=v[k]});
-  sleeping=v[4]===1;
-  const [art,line]=MOODS[v[5]]||MOODS[0];draw($('mood'),art);if($('say').textContent!==line)$('say').textContent=line;
-  $('sleep').lastChild.textContent=sleeping?'Despertar':'Dormir';draw($('sleep').firstChild,sleeping?'sun':'moon');
-  for(const [id] of ACTS)if(id!=='sleep')$(id).disabled=sleeping;
-}
-const read=()=>queue(async()=>{if(!chr)return;const d=await limit(chr.readValue(),6000);show(new TextDecoder().decode(d))});
-async function act(cmd){
-  fail('');
-  try{
-    await queue(async()=>{if(!chr)throw new Error('Se ha perdido la conexión.');const b=new TextEncoder().encode(cmd);await limit(chr.writeValueWithResponse?chr.writeValueWithResponse(b):chr.writeValue(b),6000)});
-    await read();
-  }catch(e){if(want)fail('No he podido enviar la orden. '+e.message)}
-}
-function poll(s){clearTimeout(timer);timer=setTimeout(async()=>{if(s!==session||!chr)return;if(!document.hidden)try{await read()}catch(e){console.warn(e)}poll(s)},1200)}
-async function open(){
-  const s=++session;chain=Promise.resolve();
-  const server=await limit(device.gatt.connect(),15000);
-  const svc=await limit(server.getPrimaryService(SVC),10000);
-  const c=await limit(svc.getCharacteristic(CHR),10000);
-  if(s!==session)return;
-  chr=c;await read();
-  status('on','Conectada');fail('');ui(true);if(sleeping)for(const [id] of ACTS)if(id!=='sleep')$(id).disabled=true;poll(s);
-}
-function closed(){
-  if(!chr)return;
-  chr=null;session++;clearTimeout(timer);ui(false);draw($('mood'),'off');
-  if(want)retry(1);else{status('','Sin conectar');$('say').textContent='Hasta luego.'}
-}
-async function retry(n){
-  status('busy','Reconectando…');$('say').textContent='Se ha perdido la señal. Acércate a la LilyGO.';$('connect').disabled=true;
-  await new Promise(r=>setTimeout(r,1000*n));
-  if(!want){$('connect').disabled=false;return}
-  try{await open();$('connect').disabled=false}
-  catch(e){chr=null;if(n<4)return retry(n+1);want=false;$('connect').disabled=false;status('','Sin conectar');$('say').textContent='No la encuentro. Pulsa Conectar para volver a buscarla.'}
-}
-$('connect').onclick=async()=>{
-  fail('');
-  if(!navigator.bluetooth){fail(ios?'Safari necesita la extensión Beacio para usar Bluetooth. Actívala, da permiso a esta página y recárgala.':'Este navegador no permite usar Bluetooth. Abre la página en Chrome o Edge.');$('help').open=true;return}
-  try{
-    $('connect').disabled=true;status('busy','Buscando…');
-    const d=await navigator.bluetooth.requestDevice({filters:[{name:NAME},{services:[SVC]}],optionalServices:[SVC]});
-    if(d!==device){device?.removeEventListener('gattserverdisconnected',closed);device=d;d.addEventListener('gattserverdisconnected',closed)}
-    want=true;status('busy','Conectando…');await open();
-  }catch(e){
-    want=false;chr=null;session++;ui(false);status('','Sin conectar');try{device?.gatt?.disconnect()}catch{}
-    if(e.name!=='NotFoundError'&&e.name!=='AbortError')fail('No se ha podido conectar. '+e.message);
-  }finally{$('connect').disabled=false}
-};
-$('bye').onclick=()=>{want=false;try{device.gatt.disconnect()}catch{}closed()};
-const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-// Puente de Beacio: solo hace falta en iPhone y iPad
-if(!navigator.bluetooth&&(ios||navigator.beacio||navigator.webble))import(BRIDGE).catch(e=>console.warn('Beacio',e));
-</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
