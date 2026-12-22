@@ -32,7 +32,7 @@ draw($('mood'), 'off');
 // ------------------------------------------------------------ Bluetooth
 let device = null, care = null, data = null, info = null, want = false, session = 0;
 let chain = Promise.resolve(), timer = 0, sleeping = false, tab = 'care', busy = false;
-let mtu = 23, cap = 0, fast = true, nextId = 0;
+let version = 0, mtu = 23, cap = 0, fast = true, nextId = 0;
 const acks = new Map();
 const queue = fn => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };   // una operación cada vez
 const limit = (p, ms, what = 'La LilyGO no responde.') => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(what)), ms))]).finally(() => clearTimeout(t)); };
@@ -42,6 +42,7 @@ const REASONS = {
   missing: 'El móvil no encuentra la cámara, la foto ni el texto en la placa. Si ya has instalado el firmware nuevo, apaga y enciende el Bluetooth del móvil, recarga esta página y vuelve a conectar.',
   memory: 'La placa no tiene memoria libre para la cámara, la foto y el texto. Activa la PSRAM en el proyecto de Schematik y vuelve a instalarlo.',
 };
+const BEFORE = 'La placa lleva la versión 1, sin las animaciones de fiesta, caricia y dormir. Vuelve a pulsar Deploy en Schematik y, cuando termine, desconecta y conecta la placa.';
 let OLD = REASONS.missing, mute = false;
 
 function refresh() {
@@ -64,6 +65,7 @@ const readCare = () => queue(async () => { if (care) show(text8(await limit(care
 const readInfo = () => queue(async () => {
   if (!info) return;
   const v = text8(await limit(info.readValue(), 6000)).replace(/\0/g, '').split(',').map(Number);
+  version = v[0]; $('fw').textContent = `Versión ${version} instalada en la placa.`; $('fw').hidden = false;
   setMode(v[1]); if (v[2] >= 23) mtu = v[2]; cap = v[3] || 0;
 });
 function setMode(m) { $('home').hidden = !m || !care; }
@@ -128,11 +130,11 @@ async function open() {
   care = c; data = d; info = n; mute = quiet; fast = !quiet;
   await readCare(); if (info) await readInfo();
   if (data && !cap) { data = null; OLD = REASONS.memory; }
-  status('on', 'Conectada'); fail(data || tab === 'care' ? '' : OLD); refresh(); poll(s);
+  status('on', 'Conectada'); fail(info && version < 2 ? BEFORE : data || tab === 'care' ? '' : OLD); refresh(); poll(s);
 }
 function closed() {
   if (!care) return;
-  care = data = info = null; session++; clearTimeout(timer); [...acks.values()].forEach(f => f(false));
+  care = data = info = null; $('fw').hidden = true; session++; clearTimeout(timer); [...acks.values()].forEach(f => f(false));
   setMode(0); refresh(); draw($('mood'), 'off');
   if (want) retry(1); else { status('', 'Sin conectar'); $('say').textContent = 'Hasta luego.'; }
 }
